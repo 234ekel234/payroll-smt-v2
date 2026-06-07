@@ -59,11 +59,11 @@ Known gaps (from spec review):
 - _Note: PayrollDeduction intentionally not audited (rebuilt wholesale on every recompute → would flood the log; the Payroll record captures the meaningful change)._
 
 ### 3. Companies as First-Class Model
-**Status:** 💡 Needs scoping
+**Status:** ✅ Done (pragmatic) · keyed by name, not FK
 
-- [ ] `companies` table (name, payroll cutoff, bank account, HR contact)
-- [ ] Migrate employee `company` string → `company_id`
-- [ ] Update filters/reports to use association
+- [x] `companies` table (name, payroll_cutoff, bank_name, hr_contact, notes, active) + admin CRUD
+- [x] Seeded from existing employee company names (`db/seeds/companies.rb`); employee form gains a company datalist; `Employee#company_record` lookup
+- [~] **Deferred:** migrate `company` string → `company_id` FK. The `company` string keys the Excel payslip template + logo and is used in filters across the app; a hard FK migration is high-risk and earns little over the name-keyed metadata table. Revisit only if needed.
 
 ### 4. Government ID Fields on Employees
 **Status:** ✅ Done
@@ -120,6 +120,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Companies as first-class (pragmatic)**. New `companies` table (payroll_cutoff, bank_name, hr_contact, notes, active) with admin-only CRUD + audit trail, linked by name. Seeded from existing employee company names; employee form gains a company datalist; `Employee#company_record` lookup. Deferred the `company` string → `company_id` FK migration (the string keys the Excel payslip template + logo and is used in filters app-wide — high risk, low payoff). Tests added; suite 124 runs, 0 failures.
 - **2026-06-07** — **Government ID fields** on employees (`sss_number`, `philhealth_number`, `pagibig_number`, `tin`). Added to the employee form (new "Government IDs" section), the profile show page, and the payslip (SSS/TIN shown when present). Optional free-text fields. Test added; suite green.
 - **2026-06-07** — **Audit trail / version tracking** done (PaperTrail). `has_paper_trail` on Employee, Payroll, Deduction, DailyTimeRecord; `whodunnit` set from `Current.user` in ApplicationController. Admin-only `/audit_log` (who/what/when + field-level diff, filterable by record type & event) and a per-record "Change History" panel on show pages. Fixed a Psych 4 `safe_load` gotcha by permitting Time/Date/etc. in `ActiveRecord.yaml_column_permitted_classes` (otherwise changesets parse as empty). PayrollDeduction deliberately excluded (rebuilt on every recompute → would flood the log). 5 new tests; suite 120 runs, 0 failures.
 - **2026-06-07** — **Role-based UI button gating** (polish on Phase B). Hid write controls (New/Edit/Delete/Generate/Import/Bulk) from users who can't action them across all 16 operational + settings index/show views, using `can_manage_operations?` / `can_manage_settings?`. Read access unchanged. Server-side enforcement was already the security boundary; this removes dead-end buttons. Added UI-gating regression tests. Suite: 115 runs, 0 failures.

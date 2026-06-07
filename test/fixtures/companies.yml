@@ -1,0 +1,9 @@
+smt:
+  name: SMT
+  payroll_cutoff: Every 15th & 30th
+  bank_name: Landbank
+  active: true
+
+acme:
+  name: Acme Trading
+  active: true

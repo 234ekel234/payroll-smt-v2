@@ -49,13 +49,14 @@ features:
       - { text: "Per-record history view (admin-only)", done: true }
 
   - name: "Companies as first-class model"
-    status: idea
+    status: done
     priority: medium
-    progress: 0
-    description: "Move company from a string to its own table (cutoff, bank, HR contact)."
+    progress: 90
+    description: "Managed companies table (cutoff, bank, HR contact) keyed by name + admin CRUD. FK migration deferred (company string keys Excel templates)."
     tasks:
-      - { text: "companies table", done: false }
-      - { text: "Migrate employee company string -> company_id", done: false }
+      - { text: "companies table + admin CRUD", done: true }
+      - { text: "Seed from existing employees + form datalist", done: true }
+      - { text: "Migrate company string -> company_id FK (deferred: keys Excel templates)", done: false }
 
   - name: "Government ID fields on employees"
     status: done

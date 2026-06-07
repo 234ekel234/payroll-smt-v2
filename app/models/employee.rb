@@ -12,6 +12,12 @@ class Employee < ApplicationRecord
   has_many :employee_deductions, dependent: :destroy
   has_many :deductions, through: :employee_deductions
 
+  # Companies are managed as first-class records but linked by the `company`
+  # string (which also keys the Excel template + logo). Look up the metadata record.
+  def company_record
+    Company.find_by(name: company)
+  end
+
   # --- Constants ---
   DAYS_OF_WEEK = Date::DAYNAMES.freeze
   WORKDAY_DEFAULT = DAYS_OF_WEEK[1..5] # Mon–Fri

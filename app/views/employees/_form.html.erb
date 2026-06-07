@@ -17,7 +17,12 @@
   <div class="row mb-3">
     <div class="col-md-6">
       <%= f.label :company, class: "form-label" %>
-      <%= f.text_field :company, class: "form-control" %>
+      <%= f.text_field :company, class: "form-control", list: "company_options" %>
+      <datalist id="company_options">
+        <% Company.order(:name).pluck(:name).each do |cname| %>
+          <option value="<%= cname %>"></option>
+        <% end %>
+      </datalist>
     </div>
 
     <div class="col-md-6">

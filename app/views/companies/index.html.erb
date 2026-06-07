@@ -1,0 +1,58 @@
+<% content_for :title, "Companies" %>
+
+<div class="container mt-4">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-buildings me-1"></i> Companies</h5>
+      <%= link_to new_company_path, class: "btn btn-primary btn-sm" do %>
+        <i class="bi bi-plus-lg me-1"></i> New Company
+      <% end %>
+    </div>
+
+    <div class="card-body p-0">
+      <% if @companies.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Name</th>
+                <th>Payroll Cutoff</th>
+                <th>Bank</th>
+                <th class="text-center">Employees</th>
+                <th class="text-center">Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @companies.each do |company| %>
+                <tr>
+                  <td class="fw-semibold"><%= company.name %></td>
+                  <td><%= company.payroll_cutoff.presence || "—" %></td>
+                  <td><%= company.bank_name.presence || "—" %></td>
+                  <td class="text-center"><span class="badge bg-secondary rounded-pill"><%= company.employee_count %></span></td>
+                  <td class="text-center">
+                    <span class="badge rounded-pill <%= company.active? ? 'bg-success' : 'bg-secondary' %>">
+                      <%= company.active? ? "Active" : "Inactive" %>
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <%= link_to "View", company_path(company), class: "btn btn-sm btn-outline-secondary" %>
+                    <%= link_to "Edit", edit_company_path(company), class: "btn btn-sm btn-outline-primary" %>
+                    <%= button_to "Delete", company_path(company), method: :delete,
+                          class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                          data: { turbo_confirm: "Delete #{company.name}? (Employees keep their company name; only this metadata record is removed.)" } %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+          No companies yet. Add one, or run <code>bin/rails db:seed</code> to import from existing employees.
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

@@ -66,6 +66,9 @@
                 <li><%= link_to "Gov. Deductions", gov_deduction_brackets_path, class: "dropdown-item" %></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><%= link_to "Holidays", holidays_path, class: "dropdown-item" %></li>
+                <% if can_manage_settings? %>
+                  <li><%= link_to "Companies", companies_path, class: "dropdown-item" %></li>
+                <% end %>
                 <% if can_manage_users? %>
                   <li><hr class="dropdown-divider"></li>
                   <li><%= link_to "Users", users_path, class: "dropdown-item" %></li>

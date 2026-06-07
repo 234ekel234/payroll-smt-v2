@@ -1,0 +1,44 @@
+<% content_for :title, @company.name %>
+
+<div class="container mt-4" style="max-width: 720px;">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><%= link_to "Companies", companies_path %></li>
+      <li class="breadcrumb-item active"><%= @company.name %></li>
+    </ol>
+  </nav>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+      <h5 class="mb-0 fw-bold text-primary"><%= @company.name %></h5>
+      <%= link_to "Edit", edit_company_path(@company), class: "btn btn-sm btn-outline-primary" %>
+    </div>
+    <div class="card-body p-4">
+      <dl class="row mb-0">
+        <dt class="col-sm-4 text-muted">Payroll Cutoff</dt>
+        <dd class="col-sm-8"><%= @company.payroll_cutoff.presence || "—" %></dd>
+
+        <dt class="col-sm-4 text-muted">Bank</dt>
+        <dd class="col-sm-8"><%= @company.bank_name.presence || "—" %></dd>
+
+        <dt class="col-sm-4 text-muted">HR Contact</dt>
+        <dd class="col-sm-8"><%= @company.hr_contact.presence || "—" %></dd>
+
+        <dt class="col-sm-4 text-muted">Status</dt>
+        <dd class="col-sm-8">
+          <span class="badge rounded-pill <%= @company.active? ? 'bg-success' : 'bg-secondary' %>">
+            <%= @company.active? ? "Active" : "Inactive" %>
+          </span>
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Employees</dt>
+        <dd class="col-sm-8"><%= @company.employee_count %></dd>
+
+        <% if @company.notes.present? %>
+          <dt class="col-sm-4 text-muted">Notes</dt>
+          <dd class="col-sm-8"><%= simple_format(@company.notes) %></dd>
+        <% end %>
+      </dl>
+    </div>
+  </div>
+</div>

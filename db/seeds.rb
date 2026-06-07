@@ -2,6 +2,8 @@
 load Rails.root.join("db/seeds/users.rb")
 # puts "Seeding employees..."
 load Rails.root.join("db/seeds/employees.rb")
+# puts "Seeding companies (from existing employees)..."
+load Rails.root.join("db/seeds/companies.rb")
 # puts "Seeding payrolls..."
 # load Rails.root.join("db/seeds/payrolls.rb")
 # puts "Seeding holidays..."

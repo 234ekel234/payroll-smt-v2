@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   resource :session
   resources :passwords, param: :token
   resources :users
+  resources :companies
   resources :shifts
   resources :pay_multipliers
   resources :holidays

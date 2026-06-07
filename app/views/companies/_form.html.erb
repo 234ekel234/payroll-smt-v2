@@ -1,0 +1,49 @@
+<%= form_with(model: company) do |f| %>
+  <% if company.errors.any? %>
+    <div class="alert alert-danger">
+      <h6 class="fw-bold"><%= pluralize(company.errors.count, "error") %> prohibited this company from being saved:</h6>
+      <ul class="mb-0">
+        <% company.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="mb-3">
+    <%= f.label :name, class: "form-label fw-bold" %>
+    <%= f.text_field :name, class: "form-control", required: true %>
+    <div class="form-text">Must match the company name used on employee records (it keys the payslip template & logo).</div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-6 mb-3">
+      <%= f.label :payroll_cutoff, "Payroll Cutoff", class: "form-label fw-bold" %>
+      <%= f.text_field :payroll_cutoff, class: "form-control", placeholder: "e.g. Every 15th & 30th" %>
+    </div>
+    <div class="col-md-6 mb-3">
+      <%= f.label :bank_name, "Bank", class: "form-label fw-bold" %>
+      <%= f.text_field :bank_name, class: "form-control", placeholder: "e.g. Landbank" %>
+    </div>
+  </div>
+
+  <div class="mb-3">
+    <%= f.label :hr_contact, "HR Contact", class: "form-label fw-bold" %>
+    <%= f.text_field :hr_contact, class: "form-control", placeholder: "Name / phone / email" %>
+  </div>
+
+  <div class="mb-3">
+    <%= f.label :notes, class: "form-label fw-bold" %>
+    <%= f.text_area :notes, class: "form-control", rows: 3 %>
+  </div>
+
+  <div class="form-check mb-4">
+    <%= f.check_box :active, class: "form-check-input" %>
+    <%= f.label :active, "Active", class: "form-check-label" %>
+  </div>
+
+  <div class="d-flex gap-2">
+    <%= f.submit (company.persisted? ? "Update Company" : "Create Company"), class: "btn btn-success" %>
+    <%= link_to "Cancel", companies_path, class: "btn btn-outline-secondary" %>
+  </div>
+<% end %>
