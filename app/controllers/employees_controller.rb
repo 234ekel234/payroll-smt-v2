@@ -1,4 +1,5 @@
 class EmployeesController < ApplicationController
+  before_action :require_staff, only: %i[new create edit update destroy bulk_update]
   before_action :set_employee, only: %i[show edit update destroy]
 
   # GET /employees

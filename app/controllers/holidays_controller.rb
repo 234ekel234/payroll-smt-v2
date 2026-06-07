@@ -1,4 +1,5 @@
 class HolidaysController < ApplicationController
+  before_action :require_admin, only: %i[new create edit update destroy]
   before_action :set_holiday, only: %i[ show edit update destroy ]
 
   # GET /holidays or /holidays.json

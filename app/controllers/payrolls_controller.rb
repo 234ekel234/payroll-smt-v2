@@ -1,4 +1,5 @@
 class PayrollsController < ApplicationController
+  before_action :require_staff, only: %i[new create edit update destroy generate]
   before_action :set_payroll, only: %i[show edit update destroy]
   before_action :set_date_filters, only: %i[index bulk_print download_summary]
 

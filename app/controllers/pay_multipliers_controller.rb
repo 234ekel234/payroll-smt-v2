@@ -1,4 +1,5 @@
 class PayMultipliersController < ApplicationController
+  before_action :require_admin, only: %i[new create edit update destroy]
   before_action :set_pay_multiplier, only: %i[ show edit update destroy ]
 
   # GET /pay_multipliers or /pay_multipliers.json

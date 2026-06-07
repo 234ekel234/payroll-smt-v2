@@ -1,0 +1,50 @@
+<%= form_with(model: user) do |f| %>
+  <% if user.errors.any? %>
+    <div class="alert alert-danger">
+      <h6 class="fw-bold"><%= pluralize(user.errors.count, "error") %> prohibited this user from being saved:</h6>
+      <ul class="mb-0">
+        <% user.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="mb-3">
+    <%= f.label :name, class: "form-label fw-bold" %>
+    <%= f.text_field :name, class: "form-control", placeholder: "Full name" %>
+  </div>
+
+  <div class="mb-3">
+    <%= f.label :email_address, "Email", class: "form-label fw-bold" %>
+    <%= f.email_field :email_address, class: "form-control", placeholder: "user@servicemasterph.com" %>
+  </div>
+
+  <div class="mb-3">
+    <%= f.label :role, class: "form-label fw-bold" %>
+    <%= f.select :role, User.roles.keys.map { |r| [r.titleize, r] }, {}, class: "form-select" %>
+    <div class="form-text">
+      Admin: full access incl. users & settings · HR: payroll operations · Viewer: read-only
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="mb-3">
+    <%= f.label :password, class: "form-label fw-bold" %>
+    <%= f.password_field :password, class: "form-control", autocomplete: "new-password" %>
+    <% if user.persisted? %>
+      <div class="form-text">Leave blank to keep the current password.</div>
+    <% end %>
+  </div>
+
+  <div class="mb-3">
+    <%= f.label :password_confirmation, "Confirm password", class: "form-label fw-bold" %>
+    <%= f.password_field :password_confirmation, class: "form-control", autocomplete: "new-password" %>
+  </div>
+
+  <div class="d-flex gap-2">
+    <%= f.submit (user.persisted? ? "Update User" : "Create User"), class: "btn btn-success" %>
+    <%= link_to "Cancel", users_path, class: "btn btn-outline-secondary" %>
+  </div>
+<% end %>

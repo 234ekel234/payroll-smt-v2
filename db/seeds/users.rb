@@ -14,9 +14,11 @@ user = User.find_or_initialize_by(email_address: email)
 if user.new_record?
   user.name = name
   user.password = password
+  user.role = :admin
   user.save!
   puts "Created admin user: #{email}"
   puts "  Password: #{password}  <-- change this after first login" if password == "changeme123"
 else
-  puts "Admin user already exists: #{email} (left unchanged)"
+  user.update!(role: :admin) unless user.admin?
+  puts "Admin user already exists: #{email} (ensured admin role)"
 end

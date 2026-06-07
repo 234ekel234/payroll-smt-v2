@@ -1,4 +1,5 @@
 class DailyTimeRecordsController < ApplicationController
+  before_action :require_staff, only: %i[new create edit update destroy import_file import_google]
   before_action :set_daily_time_record, only: %i[show edit update destroy]
 
   def index

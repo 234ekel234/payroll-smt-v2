@@ -1,4 +1,5 @@
 class DeductionsController < ApplicationController
+  before_action :require_staff, only: %i[new create edit update destroy toggle_status]
   before_action :set_deduction, only: %i[ show edit update destroy toggle_status ]
 
   # GET /deductions

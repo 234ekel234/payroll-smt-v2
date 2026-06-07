@@ -25,7 +25,7 @@ What already works:
 
 Known gaps (from spec review):
 
-- ✅ Authentication (login required app-wide) — added 2026-06-07; ❌ role-based authorization still pending (Phase B)
+- ✅ Authentication + role-based authorization (admin / HR / viewer) — added 2026-06-07
 - ❌ No audit trail / version tracking
 - ❌ Company is a string, not a first-class table
 - ❌ No government ID number fields (SSS/PhilHealth/Pag-IBIG/TIN) on employees
@@ -42,10 +42,12 @@ Known gaps (from spec review):
 > Add features here as we decide on them. Each gets a checklist so we can track sub-tasks.
 
 ### 1. Authentication & Roles
-**Status:** 🚧 In progress · **Priority:** High
+**Status:** ✅ Done · **Priority:** High
 
 - [x] **Phase A** — Authentication (login/logout): Rails 8 built-in (User + Session, has_secure_password), all controllers locked down, seeded admin, styled login + navbar account menu
-- [ ] **Phase B** — Role-based access (admin / HR / viewer): add `role` to users, enforce per-action, admin user-management UI
+- [x] **Phase B** — Role-based access (admin / HR / viewer): `role` enum on users, `Authorization` concern enforces per-action (`require_staff`/`require_admin`), admin-only Users CRUD, navbar gating + role badge
+
+**Permission matrix:** Admin = full + users + settings config · HR = operational (employees/attendance/payroll/deductions) + reports, read-only settings · Viewer = read-only everywhere. New users default to Viewer.
 
 ### 2. Audit Trail / Version Tracking
 **Status:** 📋 Planned · **Priority:** Medium
@@ -116,6 +118,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Authentication Phase B** done — role-based access control. `role` enum on users (viewer/hr/admin, default viewer); `Authorization` concern with `require_staff` (HR+) and `require_admin` guards wired into every controller's write actions; operational controllers require HR+, settings controllers (multipliers, gov brackets, shifts, holidays) require admin. Admin-only **Users CRUD** (`/users`) with safety guards (no self-delete, can't delete/demote the last admin). Navbar gates the Users link + shows a role badge. 15 new authorization/users tests; suite 112 runs, 0 failures. **Auth feature now complete.**
 - **2026-06-07** — **Authentication Phase A** done. Rails 8 built-in auth (`bin/rails generate authentication`): `User` + `Session` models with `has_secure_password` (bcrypt), `Authentication` concern locks down **all** controllers (`before_action :require_authentication`), sessions/passwords controllers opt out. Added `name` to users; seeded first admin (`db/seeds/users.rb`, ENV-overridable, default `admin@servicemasterph.com` / `changeme123`). Styled Bootstrap login page; navbar now hidden when logged out and shows an account dropdown + Sign out. Existing controller tests sign in via `sign_in_as` in setup. Suite green (97 runs, 0 failures). **Note: no roles yet — every signed-in user has full access (Phase B).**
 - **2026-06-07** — Deductions unification **Phase 5 (Contract)** done — **migration COMPLETE**. Dropped the 11 hardcoded deduction columns from `payrolls`; deductions now live entirely in `payroll_deductions` line items. Statutory + manual amounts write line items directly (`apply_statutory_deductions` / `apply_amount_fields`); controller splits amount fields out of `payroll_params`; removed `sync_column_deductions!`/`rebuild_deduction_line_items!` and the obsolete `deductions:backfill` task. Adding a new deduction type now needs **no migration**. Suite green (85 runs, 0 failures).
 - **2026-06-07** — Fixed 5 failing `PayrollGeneratorAbsentHolidayTest` cases: the test helper called `absent_holiday_pay` with the old 2-arg signature; updated it to pass `period_dates` + `qualifying_dates` (lookback) matching the refactored method. **Test suite now fully green (0 failures, 0 errors).**

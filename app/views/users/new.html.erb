@@ -1,0 +1,19 @@
+<% content_for :title, "New User" %>
+
+<div class="container mt-4" style="max-width: 560px;">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><%= link_to "Users", users_path %></li>
+      <li class="breadcrumb-item active">New</li>
+    </ol>
+  </nav>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">New User</h5>
+    </div>
+    <div class="card-body p-4">
+      <%= render "form", user: @user %>
+    </div>
+  </div>
+</div>

@@ -1,4 +1,5 @@
 class GovDeductionBracketsController < ApplicationController
+  before_action :require_admin, only: %i[new create edit update destroy]
   before_action :set_gov_deduction_bracket, only: %i[ show edit update destroy ]
 
   # GET /gov_deduction_brackets or /gov_deduction_brackets.json

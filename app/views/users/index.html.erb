@@ -1,0 +1,49 @@
+<% content_for :title, "Users" %>
+
+<div class="container mt-4">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-people me-1"></i> Users</h5>
+      <%= link_to new_user_path, class: "btn btn-primary btn-sm" do %>
+        <i class="bi bi-plus-lg me-1"></i> New User
+      <% end %>
+    </div>
+
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th class="text-center">Role</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @users.each do |user| %>
+              <tr>
+                <td><%= user.name.presence || "—" %></td>
+                <td><%= user.email_address %></td>
+                <td class="text-center">
+                  <% badge = { "admin" => "bg-danger", "hr" => "bg-primary", "viewer" => "bg-secondary" }[user.role] %>
+                  <span class="badge <%= badge %> rounded-pill"><%= user.role.titleize %></span>
+                  <% if user == current_user %><span class="badge bg-light text-muted border">you</span><% end %>
+                </td>
+                <td class="text-end">
+                  <%= link_to "Edit", edit_user_path(user), class: "btn btn-sm btn-outline-primary" %>
+                  <% unless user == current_user %>
+                    <%= button_to "Delete", user_path(user), method: :delete,
+                          class: "btn btn-sm btn-outline-danger d-inline",
+                          form: { class: "d-inline" },
+                          data: { turbo_confirm: "Delete #{user.email_address}?" } %>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
