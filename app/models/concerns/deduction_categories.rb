@@ -18,4 +18,24 @@ module DeductionCategories
     phic: 2,
     hdmf: 3
   }.freeze
+
+  # Maps each legacy hardcoded Payroll column to the line item it materializes into.
+  # Single source of truth for both Payroll#sync_column_deductions! and the
+  # deductions:backfill rake task (see DEDUCTIONS_MIGRATION.md).
+  COLUMN_MAP = {
+    sss_amount:          { category: :statutory,      label: "SSS",          statutory_kind: :sss },
+    phic_amount:         { category: :statutory,      label: "PHIC",         statutory_kind: :phic },
+    hdmf_amount:         { category: :statutory,      label: "HDMF",         statutory_kind: :hdmf },
+    sss_loan:            { category: :government_loan, label: "SSS Loan" },
+    hdmf_loan:           { category: :government_loan, label: "HDMF Loan" },
+    cash_advance:        { category: :cash_advance,    label: "Cash Advance" },
+    rice_deduction:      { category: :goods,           label: "Rice" },
+    materials_deduction: { category: :goods,           label: "Materials" },
+    groceries_deduction: { category: :goods,           label: "Groceries" },
+    late_ut_amount:      { category: :adjustment,      label: "Late / UT" },
+    overpayment:         { category: :adjustment,      label: "Overpayment" }
+  }.freeze
+
+  # The categories that are materialized from columns (rebuilt on every recompute).
+  COLUMN_BACKED_CATEGORIES = %i[statutory government_loan cash_advance goods adjustment].freeze
 end

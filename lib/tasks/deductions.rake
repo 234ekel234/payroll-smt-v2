@@ -8,23 +8,6 @@
 # gate at the end — any mismatch rolls the whole thing back.
 
 namespace :deductions do
-  # Maps each hardcoded payroll column to its target line-item category/label.
-  COLUMN_MAP = {
-    sss_amount:          { category: :statutory,      label: "SSS",          statutory_kind: :sss },
-    phic_amount:         { category: :statutory,      label: "PHIC",         statutory_kind: :phic },
-    hdmf_amount:         { category: :statutory,      label: "HDMF",         statutory_kind: :hdmf },
-    sss_loan:            { category: :government_loan, label: "SSS Loan" },
-    hdmf_loan:           { category: :government_loan, label: "HDMF Loan" },
-    cash_advance:        { category: :cash_advance,    label: "Cash Advance" },
-    rice_deduction:      { category: :goods,           label: "Rice" },
-    materials_deduction: { category: :goods,           label: "Materials" },
-    groceries_deduction: { category: :goods,           label: "Groceries" },
-    late_ut_amount:      { category: :adjustment,      label: "Late / UT" },
-    overpayment:         { category: :adjustment,      label: "Overpayment" }
-  }.freeze
-
-  BACKFILLED_CATEGORIES = %i[statutory government_loan cash_advance goods adjustment].freeze
-
   desc "Tag master Deductions with category_kind and statutory_kind"
   task tag_masters: :environment do
     rules = [
@@ -53,52 +36,17 @@ namespace :deductions do
   task backfill: :environment do
     Rake::Task["deductions:tag_masters"].invoke
 
-    statutory_masters = {
-      sss:  Deduction.statutory_sss.first,
-      phic: Deduction.statutory_phic.first,
-      hdmf: Deduction.statutory_hdmf.first
-    }
-
-    created = 0
-    tagged_standard = 0
-
     ActiveRecord::Base.transaction do
       Payroll.find_each do |p|
-        # --- Idempotency ---
-        # Remove rows previously created by this task (by category)...
-        p.payroll_deductions.where(category: BACKFILLED_CATEGORIES).delete_all
-        # ...and the legacy display-only "Statutory" duplicates (category still nil).
+        # Remove legacy display-only "Statutory" duplicates from before Phase 1.
         p.payroll_deductions.where(note: "Statutory", category: nil).delete_all
-
-        # --- Tag the remaining rows (standard + manual) as :standard ---
-        p.payroll_deductions.where(category: nil).find_each do |pd|
-          pd.update_columns(
-            category: PayrollDeduction.categories["standard"],
-            label: (pd.label.presence || pd.deduction&.name || pd.note.presence || "Deduction")
-          )
-          tagged_standard += 1
-        end
-
-        # --- Create line items from each non-zero column ---
-        pos = 100
-        COLUMN_MAP.each do |col, meta|
-          amount = p[col].to_f
-          next if amount.zero?
-
-          master = meta[:statutory_kind] ? statutory_masters[meta[:statutory_kind]] : nil
-          p.payroll_deductions.create!(
-            deduction: master,
-            amount: amount,
-            category: meta[:category],
-            label: meta[:label],
-            note: meta[:label],
-            position: (pos += 1)
-          )
-          created += 1
-        end
+        # Materialize columns into line items via the canonical model logic.
+        # NOTE: this intentionally does NOT touch total_deductions, so the gate
+        # below can still compare the new line-item sum against the prior total.
+        p.rebuild_deduction_line_items!
       end
 
-      puts "Created #{created} line items; tagged #{tagged_standard} existing rows as :standard."
+      puts "Rebuilt line items for #{Payroll.count} payrolls."
 
       # --- Reconciliation gate ---
       mismatches = reconcile_payrolls

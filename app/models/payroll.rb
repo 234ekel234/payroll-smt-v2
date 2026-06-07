@@ -45,18 +45,22 @@ class Payroll < ApplicationRecord
     end
   end
 
-  def calculate_final_amounts!
-    # A. Sum of Fixed Columns
-    fixed_deductions = total_statutory + sss_loan + hdmf_loan + cash_advance +
-                       rice_deduction + materials_deduction + groceries_deduction +
-                       late_ut_amount + overpayment
+  # Materializes the hardcoded columns into line items and tags any ad-hoc rows,
+  # WITHOUT recomputing the stored total. Exposed so the backfill task can reuse
+  # the exact same logic and still reconcile against the previous stored total.
+  def rebuild_deduction_line_items!
+    sync_column_deductions!
+    tag_untagged_as_standard!
+  end
 
-    # B. Sum of Line Items (CRITICAL: Exclude "Statutory" notes to prevent double-counting)
-    # This only sums manual/standard deductions that aren't already in the fixed columns.
-    line_item_total = payroll_deductions.reload.where.not(note: "Statutory").sum(:amount)
-    
-    total = (fixed_deductions + line_item_total).round(2)
-    
+  # Phase 3: line items are the single source of truth for the total. The legacy
+  # columns are still written (in parallel) and mirrored into line items by
+  # rebuild_deduction_line_items!, so SUM(line items) == total by construction.
+  def calculate_final_amounts!
+    rebuild_deduction_line_items!
+
+    total = payroll_deductions.reload.sum(:amount).round(2)
+
     update_columns(
       total_deductions: total,
       net_pay: [(gross_pay.to_f - total), 0].max.round(2)
@@ -64,6 +68,37 @@ class Payroll < ApplicationRecord
   end
 
   private
+
+  # Idempotently rebuild the column-backed line items from the hardcoded columns.
+  def sync_column_deductions!
+    payroll_deductions.where(category: DeductionCategories::COLUMN_BACKED_CATEGORIES).delete_all
+
+    pos = 100
+    DeductionCategories::COLUMN_MAP.each do |column, meta|
+      amount = self[column].to_f
+      next if amount.zero?
+
+      master = meta[:statutory_kind] ? Deduction.where(statutory_kind: meta[:statutory_kind]).first : nil
+      payroll_deductions.create!(
+        deduction: master,
+        amount: amount,
+        category: meta[:category],
+        label: meta[:label],
+        note: meta[:label],
+        position: (pos += 1)
+      )
+    end
+  end
+
+  # Ad-hoc rows added via the form's nested attributes arrive without a category.
+  def tag_untagged_as_standard!
+    payroll_deductions.where(category: nil).find_each do |pd|
+      pd.update_columns(
+        category: PayrollDeduction.categories["standard"],
+        label: (pd.label.presence || pd.deduction&.name || pd.note.presence || "Deduction")
+      )
+    end
+  end
 
   def apply_standard_deductions(selected_ids, custom_amounts = {})
     ids = Array(selected_ids).reject(&:blank?)
@@ -75,11 +110,16 @@ class Payroll < ApplicationRecord
       self.payroll_deductions.create!(
         deduction: d,
         amount: amount,
+        category: :standard,
+        label: d.name,
         note: "Standard Deduction"
       )
     end
   end
 
+  # Computes statutory contributions and writes the legacy columns. The matching
+  # line items are materialized from those columns by sync_column_deductions!
+  # (looked up by statutory_kind, not by name).
   def apply_statutory_deductions(sss, ph, pi)
     results = PayrollCalculator.calculate_all(
       self.employee,
@@ -89,26 +129,10 @@ class Payroll < ApplicationRecord
       apply_pi:  pi
     )
 
-    # Save to fixed columns
-    updates = {
-      sss_amount: sss ? results[:sss_ee] : 0,
-      phic_amount: ph ? results[:philhealth_ee] : 0,
-      hdmf_amount: pi ? results[:pagibig_ee] : 0
-    }
-
-    # Create line items for audit trail (labeled "Statutory" so they are excluded from the sum)
-    if sss && (m = Deduction.find_by("name ILIKE ?", "%SSS%"))
-      self.payroll_deductions.create!(deduction: m, amount: results[:sss_ee], note: "Statutory")
-    end
-
-    if ph && (m = Deduction.find_by("name ILIKE ?", "%PHIC%"))
-      self.payroll_deductions.create!(deduction: m, amount: results[:philhealth_ee], note: "Statutory")
-    end
-
-    if pi && (m = Deduction.find_by("name ILIKE ?", "%HDMF%"))
-      self.payroll_deductions.create!(deduction: m, amount: results[:pagibig_ee], note: "Statutory")
-    end
-
-    update_columns(updates)
+    update_columns(
+      sss_amount:  sss ? results[:sss_ee] : 0,
+      phic_amount: ph  ? results[:philhealth_ee] : 0,
+      hdmf_amount: pi  ? results[:pagibig_ee] : 0
+    )
   end
 end

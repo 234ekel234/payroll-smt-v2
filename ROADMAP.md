@@ -73,7 +73,7 @@ Known gaps (from spec review):
 
 - [x] Phase 1 — Expand: add `category`/`statutory_kind`/`label`/`position`, enums
 - [x] Phase 2 — Backfill historical column data into line items + reconciliation gate (`bin/rails deductions:backfill`)
-- [ ] Phase 3 — Switch write path (statutory by `statutory_kind`, simplify `calculate_final_amounts!`)
+- [x] Phase 3 — Switch write path (statutory by `statutory_kind`, simplify `calculate_final_amounts!`)
 - [ ] Phase 4 — Switch read path (views + Excel via scoped sums)
 - [ ] Phase 5 — Contract: drop hardcoded columns + dead helpers
 
@@ -117,6 +117,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — Deductions unification **Phase 3 (Switch write path)** done: `calculate_final_amounts!` now totals `payroll_deductions.sum(:amount)` (no more double-counting guard); statutory looked up by `statutory_kind` instead of `name ILIKE`; column→line-item materialization centralized in `Payroll#rebuild_deduction_line_items!` (shared `DeductionCategories::COLUMN_MAP`). Legacy columns still written in parallel for safe rollback + current reads. All 26 payrolls recompute total-neutral.
 - **2026-06-07** — Deductions unification **Phase 2 (Backfill)** done: `bin/rails deductions:backfill` materialized hardcoded columns into categorized `PayrollDeduction` line items (78 statutory rows), tagged master deductions, idempotent + transactional with a reconciliation gate. All 26 payrolls reconcile.
 - **2026-06-07** — Added in-app Roadmap dashboard at `/roadmap` (data source: `config/roadmap.yml`).
 - **2026-06-07** — Deductions unification **Phase 1 (Expand)** done: `category`/`label`/`position` on payroll_deductions, `category_kind`/`statutory_kind` on deductions, enums via shared `DeductionCategories`. No behavior change.
