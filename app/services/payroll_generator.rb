@@ -35,6 +35,13 @@ class PayrollGenerator
     period_dtrs = employee.daily_time_records.where(date: @start_date..@end_date)
     dtr_ids     = period_dtrs.pluck(:id)
     dtr_dates   = period_dtrs.pluck(:date).to_set
+
+    # Extend lookback 14 days before the period so the "day before" check for absent
+    # holiday pay can qualify a preceding work day that falls outside the period.
+    lookback_dates = employee.daily_time_records
+                             .where(date: (@start_date - 14.days)...@start_date)
+                             .pluck(:date).to_set
+    qualifying_dates = dtr_dates | lookback_dates
     days_present = dtr_ids.count
     total_allowance = (employee.allowance_per_day.to_f * days_present)
 
@@ -71,7 +78,7 @@ class PayrollGenerator
     end
 
     # 3. Regular holiday pay for absent-but-eligible employees
-    absent_pay = absent_holiday_pay(employee, dtr_dates)
+    absent_pay = absent_holiday_pay(employee, dtr_dates, qualifying_dates)
     totals[:holiday_pay] += absent_pay
 
     # 4. Final Gross Calculation
@@ -97,26 +104,23 @@ class PayrollGenerator
       processed_at: Time.current
     )
 
-    # 5. Apply Selected Deductions
-    # First, handle standard deductions with possible custom amount overrides
-    apply_custom_deductions(payroll)
-
-    # 6. Trigger Statutory Deductions
+    # 5. Apply deductions — standard (with any custom overrides) and statutory together
+    # so destroy_all inside apply_all_deductions does not wipe standard deductions.
     payroll.apply_all_deductions(
-      standard_ids: [], # Pass empty since we handled them in apply_custom_deductions
+      standard_ids:   @deduction_ids,
+      custom_amounts: @custom_amounts,
       sss: @sss,
       ph:  @ph,
       pi:  @pi
     )
-    
-    # Final recalculation ensures net_pay is correct after all injections
-    payroll.calculate_final_amounts!
     payroll
   end
 
   # Returns the total holiday pay owed to an employee who was absent on regular holidays
   # but present on the last scheduled work day before each holiday (day-before rule).
-  def absent_holiday_pay(employee, dtr_dates)
+  # period_dates  — DTRs within the payroll period (used to detect worked holidays)
+  # qualifying_dates — period_dates plus up to 14 days lookback (used to check day-before attendance)
+  def absent_holiday_pay(employee, period_dates, qualifying_dates)
     holidays = Holiday.where(date: @start_date..@end_date, holiday_type: "regular")
     total = 0.0
 
@@ -125,14 +129,14 @@ class PayrollGenerator
       next unless employee.work_days.include?(holiday.date.strftime("%A"))
 
       # Skip if employee already has a DTR on the holiday (paid via time slices)
-      next if dtr_dates.include?(holiday.date)
+      next if period_dates.include?(holiday.date)
 
       # Find the last scheduled work day before the holiday
       prev_work_day = last_work_day_before(holiday.date, employee.work_days)
       next unless prev_work_day
 
-      # Employee must have a DTR on that day to qualify
-      next unless dtr_dates.include?(prev_work_day)
+      # Employee must have worked that day to qualify — check the extended date set
+      next unless qualifying_dates.include?(prev_work_day)
 
       total += employee.basic_rate.to_f
     end
@@ -150,20 +154,4 @@ class PayrollGenerator
     nil
   end
 
-  def apply_custom_deductions(payroll)
-    @deduction_ids.each do |d_id|
-      # Look for a value in the @custom_amounts hash. 
-      # Fallback to the default Deduction amount if not provided in the form.
-      override_amount = @custom_amounts[d_id.to_s]
-      base_deduction = Deduction.find(d_id)
-      
-      final_amount = override_amount.present? ? override_amount.to_f : base_deduction.amount
-
-      payroll.payroll_deductions.create!(
-        deduction_id: d_id,
-        amount: final_amount,
-        note: "Batch Applied"
-      )
-    end
-  end
 end

@@ -170,6 +170,7 @@ class ExcelSummaryGenerator
     materials_deduction: 101, # CW
     groceries_deduction: 102, # CX
     late_ut_amount:    103, # CY
+    overpayment:       104, # CZ
     total_deductions:  105, # DA
     net_pay:           106, # DB
   }.freeze
@@ -210,12 +211,12 @@ class ExcelSummaryGenerator
     sheet.add_cell(3, 3, "Period: #{@period_label}")
   end
 
-  # Columns always shown regardless of values
+  # Columns always shown regardless of values.
+  # Identity + summary columns only — every deduction column hides when zero
+  # across all employees in the batch.
   ALWAYS_SHOW = %i[
     name status days_worked daily_rate allowance_per_day allowance_total
-    gross_pay sss_amount sss_loan hdmf_amount hdmf_loan phic_amount
-    cash_advance rice_deduction materials_deduction groceries_deduction
-    late_ut_amount total_deductions net_pay
+    gross_pay total_deductions net_pay
   ].freeze
 
   def write_employees(sheet)
@@ -381,6 +382,7 @@ class ExcelSummaryGenerator
         materials_deduction: payroll.materials_deduction.to_f,
         groceries_deduction: payroll.groceries_deduction.to_f,
         late_ut_amount:    payroll.late_ut_amount.to_f,
+        overpayment:       payroll.overpayment.to_f,
         total_deductions:  payroll.total_deductions.to_f,
         net_pay:           payroll.net_pay.to_f,
       }
@@ -403,6 +405,28 @@ class ExcelSummaryGenerator
 
     write_totals(sheet)
     write_footer(sheet)
+    clear_borders_below_total(sheet)
+  end
+
+  # Strips borders from every cell in every row below the TOTAL row.
+  # Covers both pre-existing template cells (whose borders survived
+  # change_contents(nil)) and cells we just wrote in write_footer.
+  def clear_borders_below_total(sheet)
+    total_row_0 = DATA_START_ROW - 1 + @payrolls.size
+    # 1 blank gap + 4 footer rows (label, signature, name, title)
+    last_row_to_clear = total_row_0 + 5
+
+    (total_row_0 + 1).upto(last_row_to_clear) do |r|
+      row = sheet.sheet_data[r]
+      next unless row
+      row.cells.each do |cell|
+        next unless cell
+        cell.change_border(:top,    nil)
+        cell.change_border(:bottom, nil)
+        cell.change_border(:left,   nil)
+        cell.change_border(:right,  nil)
+      end
+    end
   end
 
   # ---------------------------------------------------------------------------

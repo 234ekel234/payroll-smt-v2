@@ -25,16 +25,17 @@ class Payroll < ApplicationRecord
   def materials_deduction; self[:materials_deduction].to_f; end
   def groceries_deduction; self[:groceries_deduction].to_f; end
   def late_ut_amount; self[:late_ut_amount].to_f; end
+  def overpayment; self[:overpayment].to_f; end
 
   # --- CORE LOGIC ---
 
-  def apply_all_deductions(standard_ids: [], sss: false, ph: false, pi: false)
+  def apply_all_deductions(standard_ids: [], custom_amounts: {}, sss: false, ph: false, pi: false)
     transaction do
       # 1. Clear existing snapshots to ensure a fresh calculation (Prevents doubling on re-run)
       self.payroll_deductions.destroy_all
 
       # 2. Apply Standard Master Deductions (Loans, Uniforms, etc.)
-      apply_standard_deductions(standard_ids)
+      apply_standard_deductions(standard_ids, custom_amounts)
 
       # 3. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
       apply_statutory_deductions(sss, ph, pi)
@@ -46,9 +47,9 @@ class Payroll < ApplicationRecord
 
   def calculate_final_amounts!
     # A. Sum of Fixed Columns
-    fixed_deductions = total_statutory + sss_loan + hdmf_loan + cash_advance + 
-                       rice_deduction + materials_deduction + groceries_deduction + 
-                       late_ut_amount
+    fixed_deductions = total_statutory + sss_loan + hdmf_loan + cash_advance +
+                       rice_deduction + materials_deduction + groceries_deduction +
+                       late_ut_amount + overpayment
 
     # B. Sum of Line Items (CRITICAL: Exclude "Statutory" notes to prevent double-counting)
     # This only sums manual/standard deductions that aren't already in the fixed columns.
@@ -64,14 +65,16 @@ class Payroll < ApplicationRecord
 
   private
 
-  def apply_standard_deductions(selected_ids)
+  def apply_standard_deductions(selected_ids, custom_amounts = {})
     ids = Array(selected_ids).reject(&:blank?)
     return if ids.empty?
 
     Deduction.where(id: ids).each do |d|
+      override = custom_amounts[d.id.to_s]
+      amount = override.present? ? override.to_f : d.amount.to_f
       self.payroll_deductions.create!(
         deduction: d,
-        amount: d.amount.to_f,
+        amount: amount,
         note: "Standard Deduction"
       )
     end

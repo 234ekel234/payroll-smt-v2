@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_17_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_27_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,14 +63,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_17_000002) do
     t.boolean "landbank_atm"
     t.string "name"
     t.string "person_id"
-    t.text "rest_days", default: ["Sat", "Sun"], array: true
+    t.text "rest_days", default: ["Saturday", "Sunday"], array: true
     t.string "schedule"
     t.time "shift_end"
     t.bigint "shift_id"
     t.time "shift_start"
     t.string "status_of_employment"
     t.datetime "updated_at", null: false
-    t.text "work_days", default: ["Mon", "Tue", "Wed", "Thu", "Fri"], array: true
+    t.text "work_days", default: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], array: true
     t.index ["person_id"], name: "index_employees_on_person_id", unique: true
     t.index ["shift_id"], name: "index_employees_on_shift_id"
   end
@@ -135,6 +135,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_17_000002) do
     t.decimal "materials_deduction"
     t.decimal "net_pay", precision: 12, scale: 2
     t.decimal "night_diff_pay"
+    t.decimal "overpayment", precision: 12, scale: 2, default: "0.0"
     t.decimal "overtime_pay"
     t.decimal "phic_amount"
     t.datetime "processed_at"

@@ -56,7 +56,11 @@ class PayrollCalculator
   # (Keep your existing calculate_sss_contribution, ph, and pi methods below...)
   def self.calculate_sss_contribution(salary)
     bracket = GovDeductionBracket.sss.where("range_min <= ? AND range_max >= ?", salary, salary).first
-    bracket ? bracket.amount.to_f : 0.0
+    return bracket.amount.to_f if bracket
+
+    # Salary exceeds the highest bracket — cap at the maximum contribution
+    max_bracket = GovDeductionBracket.sss.order(range_max: :desc).first
+    max_bracket ? max_bracket.amount.to_f : 0.0
   end
 
   def self.calculate_philhealth_contribution(salary)

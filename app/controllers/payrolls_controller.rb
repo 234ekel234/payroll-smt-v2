@@ -197,7 +197,7 @@ class PayrollsController < ApplicationController
       :allowance, :basic_pay, :overtime_pay, :rest_day_pay, :holiday_pay,
       :night_diff_pay, :gross_pay, :total_deductions, :net_pay, :status,
       :sss_amount, :phic_amount, :hdmf_amount, :sss_loan, :hdmf_loan,
-      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :late_ut_amount,
+      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :late_ut_amount, :overpayment,
       :deduction_ids => [], 
       :payroll_deductions_attributes => [:id, :note, :amount, :_destroy]
     )
