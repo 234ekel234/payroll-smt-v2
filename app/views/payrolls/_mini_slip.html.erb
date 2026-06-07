@@ -27,10 +27,10 @@
     <div style="flex: 1; border-left: 1px solid #eee; padding-left: 4px;">
       <strong>LESS:</strong><br>
       SSS/PH/PI: <%= number_to_currency(payroll.total_statutory, unit: "") %><br>
-      LOANS: <%= number_to_currency((payroll.sss_loan || 0) + (payroll.hdmf_loan || 0), unit: "") %><br>
-      CASH ADV: <%= number_to_currency(payroll.cash_advance || 0, unit: "") %><br>
-      RICE/MAT: <%= number_to_currency((payroll.rice_deduction || 0) + (payroll.materials_deduction || 0), unit: "") %><br>
-      GROC/LATE: <%= number_to_currency((payroll.groceries_deduction || 0) + (payroll.late_ut_amount || 0), unit: "") %>
+      LOANS: <%= number_to_currency(payroll.deductions_in(:government_loan), unit: "") %><br>
+      CASH ADV: <%= number_to_currency(payroll.deductions_in(:cash_advance), unit: "") %><br>
+      GOODS: <%= number_to_currency(payroll.deductions_in(:goods), unit: "") %><br>
+      OTHER: <%= number_to_currency(payroll.deductions_in(:adjustment, :standard), unit: "") %>
     </div>
   </div>
 

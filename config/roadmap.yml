@@ -17,13 +17,13 @@ features:
   - name: "Unify deductions into line items (Option A)"
     status: in_progress
     priority: high
-    progress: 60
+    progress: 80
     description: "Make PayrollDeduction the single source of truth; drop hardcoded columns. See DEDUCTIONS_MIGRATION.md."
     tasks:
       - { text: "Phase 1 — Expand: add category/statutory_kind/label/position + enums", done: true }
       - { text: "Phase 2 — Backfill historical data + reconciliation gate", done: true }
       - { text: "Phase 3 — Switch write path (statutory_kind, simplify totals)", done: true }
-      - { text: "Phase 4 — Switch read path (views + Excel via scoped sums)", done: false }
+      - { text: "Phase 4 — Switch read path (views + Excel via scoped sums)", done: true }
       - { text: "Phase 5 — Contract: drop columns + dead helpers", done: false }
 
   - name: "Authentication & roles"

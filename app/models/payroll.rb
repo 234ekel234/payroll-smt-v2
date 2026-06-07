@@ -13,19 +13,43 @@ class Payroll < ApplicationRecord
 
   # --- PUBLIC HELPERS ---
 
-  def total_statutory
-    sss_amount.to_f + phic_amount.to_f + hdmf_amount.to_f
+  # --- DEDUCTION READS (Phase 4: sourced from line items, not columns) ---
+
+  # Non-zero line items in display order — drives dynamic payslip rendering.
+  def deduction_line_items
+    payroll_deductions.reject { |pd| pd.amount.to_f.zero? }
+                      .sort_by { |pd| [pd.position.to_i, pd.id.to_i] }
   end
 
-  # Safety Helpers for Excel and Calculations
-  def sss_loan; self[:sss_loan].to_f; end
-  def hdmf_loan; self[:hdmf_loan].to_f; end
-  def cash_advance; self[:cash_advance].to_f; end
-  def rice_deduction; self[:rice_deduction].to_f; end
-  def materials_deduction; self[:materials_deduction].to_f; end
-  def groceries_deduction; self[:groceries_deduction].to_f; end
-  def late_ut_amount; self[:late_ut_amount].to_f; end
-  def overpayment; self[:overpayment].to_f; end
+  # Sum of line items across the given categories (symbols).
+  def deductions_in(*categories)
+    cats = categories.map(&:to_s)
+    payroll_deductions.select { |pd| cats.include?(pd.category) }.sum { |pd| pd.amount.to_f }
+  end
+
+  # Sum of line item(s) carrying a given label — mirrors the legacy columns.
+  def deduction_amount(label)
+    payroll_deductions.select { |pd| pd.label == label }.sum { |pd| pd.amount.to_f }
+  end
+
+  def total_statutory
+    deductions_in(:statutory)
+  end
+
+  # Legacy column accessors, now read from line items so the columns can be
+  # dropped in Phase 5. Writes still target the columns; sync_column_deductions!
+  # mirrors them back into line items, so reads and writes stay consistent.
+  def sss_amount;          deduction_amount("SSS");          end
+  def phic_amount;         deduction_amount("PHIC");         end
+  def hdmf_amount;         deduction_amount("HDMF");         end
+  def sss_loan;            deduction_amount("SSS Loan");     end
+  def hdmf_loan;           deduction_amount("HDMF Loan");    end
+  def cash_advance;        deduction_amount("Cash Advance"); end
+  def rice_deduction;      deduction_amount("Rice");         end
+  def materials_deduction; deduction_amount("Materials");    end
+  def groceries_deduction; deduction_amount("Groceries");    end
+  def late_ut_amount;      deduction_amount("Late / UT");    end
+  def overpayment;         deduction_amount("Overpayment");  end
 
   # --- CORE LOGIC ---
 

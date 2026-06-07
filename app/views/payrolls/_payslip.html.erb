@@ -37,17 +37,14 @@
     <div style="flex: 1; border-left: 1px solid #ccc; padding-left: 20px;">
       <table width="100%" style="border-collapse: collapse; font-size: 13px;">
         <tr><td colspan="2" style="padding-bottom: 10px;"><strong>LESS:</strong></td></tr>
-        <tr><td>SSS:</td><td align="right"><%= number_to_currency(payroll.sss_amount, unit: "") %></td></tr>
-        <tr><td>SSS LOAN:</td><td align="right"><%= number_to_currency(payroll.sss_loan, unit: "") %></td></tr>
-        <tr><td>HDMF:</td><td align="right"><%= number_to_currency(payroll.hdmf_amount, unit: "") %></td></tr>
-        <tr><td>HDMF LOAN:</td><td align="right"><%= number_to_currency(payroll.hdmf_loan, unit: "") %></td></tr>
-        <tr><td>PHIC:</td><td align="right"><%= number_to_currency(payroll.phic_amount, unit: "") %></td></tr>
-        <tr><td>CASH ADVANCE:</td><td align="right"><%= number_to_currency(payroll.cash_advance, unit: "") %></td></tr>
-        <tr><td>RICE:</td><td align="right"><%= number_to_currency(payroll.rice_deduction, unit: "") %></td></tr>
-        <tr><td>MATERIALS:</td><td align="right"><%= number_to_currency(payroll.materials_deduction, unit: "") %></td></tr>
-        <tr><td>GROCERIES:</td><td align="right"><%= number_to_currency(payroll.groceries_deduction, unit: "") %></td></tr>
-        <tr><td>LATE/UT:</td><td align="right"><%= number_to_currency(payroll.late_ut_amount, unit: "") %></td></tr>
-        
+        <% if payroll.deduction_line_items.any? %>
+          <% payroll.deduction_line_items.each do |d| %>
+            <tr><td><%= d.label.to_s.upcase %>:</td><td align="right"><%= number_to_currency(d.amount, unit: "") %></td></tr>
+          <% end %>
+        <% else %>
+          <tr><td colspan="2" style="font-style: italic;">No deductions</td></tr>
+        <% end %>
+
         <tr style="border-top: 1px solid #333; font-weight: bold;">
           <td style="padding: 10px 0;">TOTAL DEDUCTIONS:</td>
           <td align="right"><%= number_to_currency(payroll.total_deductions, unit: "") %></td>

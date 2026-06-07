@@ -116,48 +116,18 @@
         <div class="col-md-6">
           <h6 class="fw-bold border-bottom pb-2 text-uppercase small text-muted">Deductions Breakdown</h6>
           
-          <%# Quick Fix: Combine hardcoded schema columns into a list %>
-          <% 
-            fixed_deductions = [
-              { name: "SSS Contribution", val: @payroll.sss_amount },
-              { name: "PhilHealth",       val: @payroll.phic_amount },
-              { name: "Pag-IBIG (HDMF)",  val: @payroll.hdmf_amount },
-              { name: "SSS Loan",         val: @payroll.sss_loan },
-              { name: "Pag-IBIG Loan",    val: @payroll.hdmf_loan },
-              { name: "Cash Advance",     val: @payroll.cash_advance },
-              { name: "Rice Deduction",   val: @payroll.rice_deduction },
-              { name: "Groceries Ded.",   val: @payroll.groceries_deduction },
-              { name: "Materials Ded.",   val: @payroll.materials_deduction },
-              { name: "Late/Undertime",   val: @payroll.late_ut_amount }
-            ]
-          %>
-
-          <%# Render Fixed Deductions %>
-          <% fixed_deductions.each do |item| %>
-            <% if item[:val].to_f > 0 %>
+          <%# Phase 4: render every deduction from line items (single source of truth) %>
+          <% line_items = @payroll.deduction_line_items %>
+          <% if line_items.any? %>
+            <% line_items.each do |pd| %>
               <div class="d-flex justify-content-between mb-2">
-                <span class="small fw-bold text-dark"><%= item[:name] %></span>
-                <span class="text-danger small fw-semibold">- <%= number_to_currency(item[:val], unit: "₱") %></span>
-              </div>
-            <% end %>
-          <% end %>
-
-          <%# Render Dynamic/Miscellaneous Deductions (exclude Statutory — shown above) %>
-          <% if @payroll.payroll_deductions.any? %>
-            <% @payroll.payroll_deductions.reject { |pd| pd.note == "Statutory" }.each do |pd| %>
-              <div class="d-flex justify-content-between mb-2">
-                <div>
-                  <span class="d-block small fw-bold text-dark">
-                    <%= pd.deduction.present? ? pd.deduction.name : (pd.note.presence || "Manual Adjustment") %>
-                  </span>
-                </div>
+                <span class="small fw-bold text-dark">
+                  <%= pd.label.presence || pd.deduction&.name || pd.note.presence || "Deduction" %>
+                </span>
                 <span class="text-danger small fw-semibold">- <%= number_to_currency(pd.amount || 0, unit: "₱") %></span>
               </div>
             <% end %>
-          <% end %>
-
-          <%# Fallback Message %>
-          <% if @payroll.total_deductions.to_f == 0 && !@payroll.payroll_deductions.any? %>
+          <% else %>
             <div class="text-muted small italic py-2 text-center">No deductions applied.</div>
           <% end %>
 

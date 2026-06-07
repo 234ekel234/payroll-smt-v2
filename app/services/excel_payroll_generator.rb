@@ -79,8 +79,8 @@ class ExcelPayrollGenerator
     update.call(r + 10, c + 1, p.night_diff_pay.to_f)
     update.call(r + 11, c + 1, p.gross_pay.to_f)
     
-    # --- OTHER DEDUCTIONS ---
-    other_total = p.payroll_deductions.where.not(note: "Statutory").sum(:amount)
+    # --- OTHER DEDUCTIONS (master/manual deductions without a dedicated cell) ---
+    other_total = p.deductions_in(:standard)
     update.call(r + 12, c,     "Other Deductions", "")
     update.call(r + 12, c + 1, other_total.to_f)
 

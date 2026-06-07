@@ -21,9 +21,12 @@ class PayrollTest < ActiveSupport::TestCase
   end
 
   test "total_statutory sums sss, phic, and hdmf" do
+    # Phase 4: statutory amounts live in line items. Setting the columns and
+    # recomputing materializes them via sync_column_deductions!.
     @payroll.sss_amount  = 581.30
     @payroll.phic_amount = 450.00
     @payroll.hdmf_amount = 200.00
+    @payroll.calculate_final_amounts!
     assert_in_delta 1231.30, @payroll.total_statutory, 0.01
   end
 
