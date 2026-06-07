@@ -38,6 +38,22 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
     assert_operator name.length, :<=, 31
   end
 
+  test "approver footer is anchored in a visible column" do
+    p1 = make_payroll("Footer Co", "F One", "SUMF1")
+    wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Footer Co").generate
+    sheet = wb.worksheets.first
+
+    anchor_col0 = ExcelSummaryGenerator::COL[:gross_pay] - 1
+    prep_row = (9..60).find { |r| sheet.sheet_data[r]&.[](1)&.value.to_s == "Prepared By:" }
+    assert prep_row, "footer should be present"
+
+    # The 'Approved & Released By' block must live in a column that is NOT hidden,
+    # otherwise the whole right-side footer disappears.
+    range = sheet.cols.get_range(anchor_col0)
+    assert_not_equal true, range&.hidden, "footer anchor column must stay visible"
+    assert_match(/Approved/, sheet.sheet_data[prep_row][anchor_col0].value.to_s)
+  end
+
   test "generated workbook re-parses as valid xlsx" do
     p1 = make_payroll("Reparse Co", "R One", "SUMR1")
     wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Reparse Co").generate

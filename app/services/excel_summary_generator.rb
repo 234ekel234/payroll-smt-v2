@@ -543,8 +543,11 @@ class ExcelSummaryGenerator
     name_row  = after_last + 3
     title_row = after_last + 4
 
-    pb_start_0    = 1    # B (0-based)
-    merge_start_0 = 101  # CX (0-based)
+    pb_start_0    = 1    # B (0-based) — name column, always visible
+    # Anchor the right-side block on gross_pay (always shown). Its old anchor
+    # (CX / groceries_deduction) gets hidden by hide_inactive_columns whenever a
+    # company has no groceries, which hid the entire "Approved & Released By" block.
+    merge_start_0 = COL[:gross_pay] - 1  # CO (0-based 92)
 
     # Write cells first so rows exist in sheet_data
     sheet.add_cell(label_row, pb_start_0,    "Prepared By:")
@@ -561,10 +564,10 @@ class ExcelSummaryGenerator
       # Format: "A1:C1" style ref using actual Excel 1-based row numbers
       excel_row = r + 1  # convert 0-based to 1-based for the ref string
 
-      pb_col_start = (pb_start_0 + 1).then { |c| col_letter(c) }      # B
-      pb_col_end   = (pb_start_0 + 3).then { |c| col_letter(c) }      # D
-      mg_col_start = (merge_start_0 + 1).then { |c| col_letter(c) }   # CX
-      mg_col_end   = (merge_start_0 + 3).then { |c| col_letter(c) }   # CZ
+      pb_col_start = col_letter(pb_start_0 + 1)   # B
+      pb_col_end   = col_letter(pb_start_0 + 3)   # D
+      mg_col_start = col_letter(COL[:gross_pay])  # CO (always visible anchor)
+      mg_col_end   = col_letter(COL[:net_pay])    # DB (span to the right edge)
 
       sheet.merged_cells ||= []
       sheet.merged_cells << RubyXL::MergedCell.new(ref: "#{pb_col_start}#{excel_row}:#{pb_col_end}#{excel_row}")
