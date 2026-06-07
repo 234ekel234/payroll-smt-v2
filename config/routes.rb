@@ -13,7 +13,7 @@ Rails.application.routes.draw do
   resources :shifts
   resources :pay_multipliers
   resources :holidays
-  root "employees#index"
+  root "dashboard#index"
   resources :gov_deduction_brackets
   resources :employees do
     collection do

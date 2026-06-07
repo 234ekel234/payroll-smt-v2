@@ -1,0 +1,210 @@
+<% content_for :title, "Dashboard" %>
+
+<div class="container mt-4">
+  <%= page_header "Dashboard", subtitle: "Overview for #{@year} — Welcome back, #{Current.user&.name.presence || 'there'}.", icon: "speedometer2" do %>
+    <%= form_with url: root_path, method: :get, class: "d-flex align-items-center gap-2" do |f| %>
+      <label class="small text-muted mb-0">Year</label>
+      <%= f.number_field :year, value: @year, class: "form-control form-control-sm", style: "width: 100px;" %>
+      <%= f.submit "Go", class: "btn btn-sm btn-dark" %>
+    <% end %>
+  <% end %>
+
+  <%# ---------- KPI tiles ---------- %>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2"><%= stat_tile "Active Staff", @active_employees, icon: "people-fill" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Companies", @company_count, icon: "buildings", accent: "#f59e0b" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Payslips (#{@year})", @payslip_count, icon: "receipt", accent: "#4f46e5" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Net Pay (#{@year})", number_to_currency(@net_total, unit: "₱", precision: 0), icon: "wallet-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Pending Deductions", @pending_count, icon: "hourglass-split", accent: "#ef4444" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Advances Outstanding", number_to_currency(@advance_balance, unit: "₱", precision: 0), icon: "cash-coin", accent: "#0ea5e9" %></div>
+  </div>
+
+  <%# ---------- Quick actions ---------- %>
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <% if can_manage_operations? %>
+      <%= link_to payrolls_path, class: "btn btn-primary btn-sm" do %><i class="bi bi-plus-circle me-1"></i> Generate Payroll<% end %>
+      <%= link_to new_employee_path, class: "btn btn-outline-primary btn-sm" do %><i class="bi bi-person-plus me-1"></i> Add Employee<% end %>
+      <%= link_to daily_time_records_path, class: "btn btn-outline-primary btn-sm" do %><i class="bi bi-upload me-1"></i> Import Attendance<% end %>
+    <% end %>
+    <%= link_to attendance_report_path, class: "btn btn-outline-secondary btn-sm" do %><i class="bi bi-calendar-check me-1"></i> Attendance Report<% end %>
+    <%= link_to thirteenth_month_report_path, class: "btn btn-outline-secondary btn-sm" do %><i class="bi bi-gift me-1"></i> 13th Month<% end %>
+  </div>
+
+  <%# ---------- Per-company breakdown ---------- %>
+  <div class="card mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-pie-chart me-1 text-primary"></i> Company Breakdown — <%= @year %></span>
+      <span class="small text-muted"><%= @company_rows.size %> companies</span>
+    </div>
+    <div class="card-body p-0">
+      <% if @company_rows.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-3">Company</th>
+                <th class="text-center">Employees</th>
+                <th class="text-center">Payslips</th>
+                <th class="text-end">Gross</th>
+                <th class="text-end">Deductions</th>
+                <th class="text-end pe-3">Net Pay</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @company_rows.each do |row| %>
+                <tr>
+                  <td class="ps-3 fw-semibold"><%= row[:company] %></td>
+                  <td class="text-center"><%= row[:employees] %></td>
+                  <td class="text-center"><%= row[:payslips] %></td>
+                  <td class="text-end"><%= number_to_currency(row[:gross], unit: "₱") %></td>
+                  <td class="text-end text-danger"><%= number_to_currency(row[:deductions], unit: "₱") %></td>
+                  <td class="text-end fw-bold text-success"><%= number_to_currency(row[:net], unit: "₱") %></td>
+                </tr>
+              <% end %>
+            </tbody>
+            <tfoot class="table-light">
+              <tr class="fw-bold">
+                <td class="ps-3">Total</td>
+                <td class="text-center"><%= @company_rows.sum { |r| r[:employees] } %></td>
+                <td class="text-center"><%= @company_rows.sum { |r| r[:payslips] } %></td>
+                <td class="text-end"><%= number_to_currency(@company_rows.sum { |r| r[:gross] }, unit: "₱") %></td>
+                <td class="text-end text-danger"><%= number_to_currency(@company_rows.sum { |r| r[:deductions] }, unit: "₱") %></td>
+                <td class="text-end pe-3 text-success"><%= number_to_currency(@company_rows.sum { |r| r[:net] }, unit: "₱") %></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      <% else %>
+        <%= empty_state "No company data yet.", icon: "buildings" %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <%# ---------- Recent payrolls ---------- %>
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-header py-3"><i class="bi bi-receipt me-1 text-primary"></i> Recent Payrolls</div>
+        <div class="card-body p-0">
+          <% if @recent_payrolls.any? %>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead><tr><th class="ps-3">Employee</th><th>Period</th><th class="text-end">Net</th><th class="text-center pe-3">Status</th></tr></thead>
+                <tbody>
+                  <% @recent_payrolls.each do |p| %>
+                    <tr>
+                      <td class="ps-3"><%= link_to p.employee&.name, payroll_path(p), class: "text-decoration-none fw-semibold" %></td>
+                      <td class="small text-muted"><%= p.start_date&.strftime("%b %d") %> – <%= p.end_date&.strftime("%b %d") %></td>
+                      <td class="text-end fw-semibold"><%= number_to_currency(p.net_pay, unit: "₱") %></td>
+                      <td class="text-center pe-3">
+                        <span class="badge rounded-pill <%= p.status == 'processed' ? 'bg-success' : 'bg-warning text-dark' %>"><%= p.status&.titleize || "Draft" %></span>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% else %>
+            <%= empty_state "No payrolls generated yet.", icon: "receipt" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <%# ---------- Upcoming holidays ---------- %>
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-header py-3"><i class="bi bi-calendar-event me-1 text-primary"></i> Upcoming Holidays</div>
+        <div class="card-body p-0">
+          <% if @upcoming_holidays.any? %>
+            <ul class="list-group list-group-flush">
+              <% @upcoming_holidays.each do |h| %>
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold"><%= h.name %></div>
+                    <small class="text-muted"><%= h.date.strftime("%A, %b %d, %Y") %></small>
+                  </div>
+                  <% regular = h.holiday_type.to_s.downcase.include?("regular") %>
+                  <span class="badge rounded-pill <%= regular ? 'bg-danger' : 'bg-warning text-dark' %>"><%= h.holiday_type.to_s.titleize.presence || "—" %></span>
+                </li>
+              <% end %>
+            </ul>
+          <% else %>
+            <%= empty_state "No upcoming holidays.", icon: "calendar-x" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%# ---------- Action items ---------- %>
+  <div class="row g-4 mt-0">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header py-3"><i class="bi bi-hourglass-split me-1 text-primary"></i> Pending Deductions <span class="badge bg-secondary rounded-pill ms-1"><%= @pending_count %></span></div>
+        <div class="card-body p-0">
+          <% if @open_pending.any? %>
+            <table class="table table-hover align-middle mb-0">
+              <tbody>
+                <% @open_pending.each do |pd| %>
+                  <tr>
+                    <td class="ps-3"><%= link_to pd.employee&.name, employee_path(pd.employee), class: "text-decoration-none" %><div class="small text-muted"><%= pd.description %></div></td>
+                    <td class="text-end pe-3 fw-semibold text-danger"><%= number_to_currency(pd.amount, unit: "₱") %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          <% else %>
+            <%= empty_state "Nothing pending — all caught up.", icon: "check2-circle" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header py-3"><i class="bi bi-cash-coin me-1 text-primary"></i> Active Cash Advances</div>
+        <div class="card-body p-0">
+          <% if @active_advances.any? %>
+            <table class="table table-hover align-middle mb-0">
+              <tbody>
+                <% @active_advances.each do |ca| %>
+                  <tr>
+                    <td class="ps-3"><%= link_to ca.employee&.name, employee_path(ca.employee), class: "text-decoration-none" %><div class="small text-muted"><%= ca.description.presence || "Cash advance" %> · <%= ca.percent_paid %>% paid</div></td>
+                    <td class="text-end pe-3"><span class="fw-semibold"><%= number_to_currency(ca.balance, unit: "₱") %></span><div class="small text-muted">left</div></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          <% else %>
+            <%= empty_state "No active cash advances.", icon: "check2-circle" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%# ---------- Recent activity (admin only) ---------- %>
+  <% if current_user&.admin? && @recent_versions.present? %>
+    <div class="card mt-4">
+      <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-clock-history me-1 text-primary"></i> Recent Activity</span>
+        <%= link_to "View full audit log →", audit_log_path, class: "small text-decoration-none" %>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+          <tbody>
+            <% @recent_versions.each do |v| %>
+              <tr>
+                <td class="ps-3 small text-nowrap text-muted"><%= v.created_at.strftime("%b %d, %I:%M %p") %></td>
+                <td class="small"><%= audit_actor(v, @actors) %></td>
+                <td class="text-center"><span class="badge <%= audit_event_badge(v.event) %>"><%= v.event.titleize %></span></td>
+                <td class="small pe-3"><%= audit_item_label(v) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</div>

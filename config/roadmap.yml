@@ -5,6 +5,16 @@
 # Edit this file to update the dashboard — no code changes needed.
 
 features:
+  - name: "Dashboard landing page"
+    status: done
+    priority: medium
+    progress: 100
+    description: "Home dashboard: KPI tiles, per-company breakdown, recent payrolls, holidays, action items, admin activity feed."
+    tasks:
+      - { text: "KPI tiles + quick actions (role-gated)", done: true }
+      - { text: "Per-company breakdown (year-selectable)", done: true }
+      - { text: "Recent payrolls / holidays / action items / activity", done: true }
+
   - name: "In-app user manual"
     status: done
     priority: low
