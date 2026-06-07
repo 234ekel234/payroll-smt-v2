@@ -15,6 +15,9 @@ class Employee < ApplicationRecord
   # One-off pending deductions (penalty, loan, cash advance) applied on payroll.
   has_many :pending_deductions, dependent: :destroy
 
+  # Installment-based cash advances (repaid over multiple payroll periods).
+  has_many :cash_advances, dependent: :destroy
+
   # Companies are managed as first-class records but linked by the `company`
   # string (which also keys the Excel template + logo). Look up the metadata record.
   def company_record

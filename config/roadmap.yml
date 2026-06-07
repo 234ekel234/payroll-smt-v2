@@ -78,13 +78,14 @@ features:
       - { text: "Manage from employee profile", done: true }
 
   - name: "Installment-based cash advances"
-    status: idea
+    status: done
     priority: medium
-    progress: 0
-    description: "Track principal/balance and auto-deduct an installment each pay period."
+    progress: 100
+    description: "CashAdvance with balance + installment; auto-deducts each payroll period via a payment ledger (idempotent), marks paid_off."
     tasks:
-      - { text: "Balance + installment tracking", done: false }
-      - { text: "Auto-apply per period", done: false }
+      - { text: "Balance + installment tracking", done: true }
+      - { text: "Auto-apply per period (idempotent ledger)", done: true }
+      - { text: "Manage from employee profile", done: true }
 
   - name: "13th month pay"
     status: idea

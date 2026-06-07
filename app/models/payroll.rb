@@ -71,8 +71,42 @@ class Payroll < ApplicationRecord
       # 4. Apply this employee's pending one-off deductions, marking them resolved
       apply_pending_deductions
 
-      # 5. Final Tally & Save
+      # 5. Apply installment cash advances (decrement balance once per payroll)
+      apply_cash_advances
+
+      # 6. Final Tally & Save
       calculate_final_amounts!
+    end
+  end
+
+  # Deducts one installment per active cash advance and records it in the payment
+  # ledger. Idempotent across re-generation: if a payment already exists for THIS
+  # payroll, the same amount is re-applied without touching the balance again.
+  def apply_cash_advances
+    employee.cash_advances.find_each do |ca|
+      existing = ca.payments.find_by(payroll_id: id)
+
+      if existing
+        amount = existing.amount.to_f
+      else
+        next unless ca.active? && ca.balance.to_f > 0
+
+        amount = ca.next_installment
+        next if amount <= 0
+
+        ca.payments.create!(payroll: self, amount: amount)
+        ca.update!(balance: (ca.balance.to_f - amount).round(2))
+        ca.paid_off! if ca.balance.to_f <= 0
+      end
+
+      next if amount <= 0
+
+      payroll_deductions.create!(
+        amount: amount,
+        category: :standard,
+        label: ["Cash Advance", ca.description.presence].compact.join(": "),
+        note: "Cash Advance Installment"
+      )
     end
   end
 

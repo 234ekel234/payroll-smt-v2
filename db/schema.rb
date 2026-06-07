@@ -10,9 +10,34 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_050822) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_051246) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "cash_advance_payments", force: :cascade do |t|
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.bigint "cash_advance_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "payroll_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cash_advance_id", "payroll_id"], name: "index_cash_advance_payments_on_cash_advance_id_and_payroll_id", unique: true
+    t.index ["cash_advance_id"], name: "index_cash_advance_payments_on_cash_advance_id"
+    t.index ["payroll_id"], name: "index_cash_advance_payments_on_payroll_id"
+  end
+
+  create_table "cash_advances", force: :cascade do |t|
+    t.decimal "balance", precision: 12, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.string "description"
+    t.bigint "employee_id", null: false
+    t.decimal "installment_amount", precision: 12, scale: 2, null: false
+    t.text "notes"
+    t.decimal "principal", precision: 12, scale: 2, null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["employee_id", "status"], name: "index_cash_advances_on_employee_id_and_status"
+    t.index ["employee_id"], name: "index_cash_advances_on_employee_id"
+  end
 
   create_table "companies", force: :cascade do |t|
     t.boolean "active", default: true, null: false
@@ -234,6 +259,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_050822) do
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
   end
 
+  add_foreign_key "cash_advance_payments", "cash_advances"
+  add_foreign_key "cash_advance_payments", "payrolls"
+  add_foreign_key "cash_advances", "employees"
   add_foreign_key "daily_time_records", "employees"
   add_foreign_key "employee_deductions", "deductions"
   add_foreign_key "employee_deductions", "employees"

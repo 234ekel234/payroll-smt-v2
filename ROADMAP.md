@@ -94,10 +94,12 @@ Known gaps (from spec review):
 - [x] Managed from the employee profile (add / cancel / remove); applied ones link to their payroll
 
 ### 6. Installment-Based Cash Advances
-**Status:** 💡 Needs scoping (Phase 2)
+**Status:** ✅ Done
 
-- [ ] Track principal, term, per-period amount, remaining balance
-- [ ] Auto-apply installment each payroll period
+- [x] `CashAdvance` (principal, installment_amount, balance, status) + `CashAdvancePayment` ledger
+- [x] Auto-deducts one installment per payroll generation; balance decremented once (idempotent via the ledger), caps final installment at balance, marks `paid_off`
+- [x] Managed from the employee profile (progress bar, cancel to stop future installments)
+- _Note: deleting a processed payroll does not auto-refund installments (payrolls are normally re-generated, which is handled). Revisit if payroll deletion becomes common._
 
 ### 7. 13th Month Pay
 **Status:** 💡 Needs scoping
@@ -120,6 +122,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Installment-based cash advances**. New `CashAdvance` (principal, installment_amount, balance, status) + `CashAdvancePayment` ledger. During payroll generation, one installment per active advance is deducted as a line item, the balance decremented once (idempotent — re-generation reuses the ledgered payment), the final installment caps at the remaining balance, and the advance is marked `paid_off` at zero. Managed from the employee profile with a progress bar; cancel stops future installments. Audited. 8 tests; suite 140 runs, 0 failures.
 - **2026-06-07** — **Deduction pending → resolved workflow**. New `PendingDeduction` model (per-employee one-off: penalty/loan/cash advance) with status pending → applied → cancelled. Auto-applies as a payroll line item during generation and is marked `applied` (idempotent across re-generation; cancelled ones skipped). Managed from the employee profile (add/cancel/remove; applied ones link to their payroll). Audited via PaperTrail. 8 tests; suite 132 runs, 0 failures.
 - **2026-06-07** — **Companies as first-class (pragmatic)**. New `companies` table (payroll_cutoff, bank_name, hr_contact, notes, active) with admin-only CRUD + audit trail, linked by name. Seeded from existing employee company names; employee form gains a company datalist; `Employee#company_record` lookup. Deferred the `company` string → `company_id` FK migration (the string keys the Excel payslip template + logo and is used in filters app-wide — high risk, low payoff). Tests added; suite 124 runs, 0 failures.
 - **2026-06-07** — **Government ID fields** on employees (`sss_number`, `philhealth_number`, `pagibig_number`, `tin`). Added to the employee form (new "Government IDs" section), the profile show page, and the payslip (SSS/TIN shown when present). Optional free-text fields. Test added; suite green.

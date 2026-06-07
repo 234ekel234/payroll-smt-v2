@@ -185,6 +185,83 @@
     </div>
   </div>
 
+  <%# Cash Advances (installment-based) %>
+  <div class="card shadow-sm border-0 mt-4">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">
+        <i class="bi bi-cash-coin me-1"></i> Cash Advances
+        <span class="badge bg-secondary rounded-pill ms-1"><%= @cash_advances.count { |c| c.active? } %> active</span>
+      </h5>
+    </div>
+    <div class="card-body">
+      <% if @cash_advances.any? %>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Description</th><th class="text-end">Principal</th><th class="text-end">Installment</th><th class="text-end">Balance</th><th>Progress</th><th class="text-center">Status</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+              <% @cash_advances.each do |ca| %>
+                <tr>
+                  <td><%= ca.description.presence || "Cash advance" %></td>
+                  <td class="text-end"><%= number_to_currency(ca.principal, unit: "₱") %></td>
+                  <td class="text-end"><%= number_to_currency(ca.installment_amount, unit: "₱") %></td>
+                  <td class="text-end fw-bold"><%= number_to_currency(ca.balance, unit: "₱") %></td>
+                  <td style="min-width: 120px;">
+                    <div class="progress" style="height: 8px;">
+                      <div class="progress-bar bg-success" style="width: <%= ca.percent_paid %>%;"></div>
+                    </div>
+                    <small class="text-muted"><%= ca.percent_paid %>% paid</small>
+                  </td>
+                  <td class="text-center">
+                    <% badge = { "active" => "bg-warning text-dark", "paid_off" => "bg-success", "cancelled" => "bg-secondary" }[ca.status] %>
+                    <span class="badge rounded-pill <%= badge %>"><%= ca.status.titleize %></span>
+                  </td>
+                  <td class="text-end">
+                    <% if can_manage_operations? %>
+                      <% if ca.active? %>
+                        <%= button_to "Cancel", cancel_cash_advance_path(ca), method: :patch,
+                              class: "btn btn-sm btn-outline-secondary", form: { class: "d-inline" },
+                              data: { turbo_confirm: "Stop future installments for this cash advance?" } %>
+                      <% end %>
+                      <% unless ca.payments.exists? %>
+                        <%= button_to "Remove", cash_advance_path(ca), method: :delete,
+                              class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" } %>
+                      <% end %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="text-muted small mb-3">No cash advances. Record one below — an installment is deducted automatically each time payroll is generated, until the balance is paid off.</p>
+      <% end %>
+
+      <% if can_manage_operations? %>
+        <%= form_with url: cash_advances_path, method: :post, class: "row g-2 align-items-end" do %>
+          <%= hidden_field_tag "cash_advance[employee_id]", @employee.id %>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold mb-1">Description</label>
+            <%= text_field_tag "cash_advance[description]", nil, class: "form-control form-control-sm", placeholder: "e.g. Emergency advance" %>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">Principal</label>
+            <%= number_field_tag "cash_advance[principal]", nil, step: :any, min: 0, class: "form-control form-control-sm", placeholder: "0.00", required: true %>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">Per-period installment</label>
+            <%= number_field_tag "cash_advance[installment_amount]", nil, step: :any, min: 0, class: "form-control form-control-sm", placeholder: "0.00", required: true %>
+          </div>
+          <div class="col-md-2">
+            <%= submit_tag "Add", class: "btn btn-sm btn-primary" %>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
   <%# Payroll History %>
   <div class="card shadow-sm border-0 mt-4">
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
