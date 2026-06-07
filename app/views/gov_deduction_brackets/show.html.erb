@@ -1,14 +1,38 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, "#{@gov_deduction_bracket.deduction_type.upcase} Bracket" %>
 
-<%= render @gov_deduction_bracket %>
+<div class="container mt-4" style="max-width: 560px;">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><%= link_to "Government Brackets", gov_deduction_brackets_path %></li>
+      <li class="breadcrumb-item active"><%= @gov_deduction_bracket.deduction_type.upcase %></li>
+    </ol>
+  </nav>
 
-<div>
-  <% if can_manage_settings? %>
-    <%= link_to "Edit this gov deduction bracket", edit_gov_deduction_bracket_path(@gov_deduction_bracket) %> |
-  <% end %>
-  <%= link_to "Back to gov deduction brackets", gov_deduction_brackets_path %>
+  <div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-primary">Contribution Bracket</h5>
+      <span class="badge bg-info text-dark"><%= @gov_deduction_bracket.deduction_type.upcase %></span>
+    </div>
+    <div class="card-body p-4">
+      <dl class="row mb-0">
+        <dt class="col-sm-5 text-muted">Salary Range</dt>
+        <dd class="col-sm-7 fw-semibold">
+          <%= number_to_currency(@gov_deduction_bracket.range_min, unit: "₱") %>
+          – <%= number_to_currency(@gov_deduction_bracket.range_max, unit: "₱") %>
+        </dd>
 
-  <% if can_manage_settings? %>
-    <%= button_to "Destroy this gov deduction bracket", @gov_deduction_bracket, method: :delete %>
-  <% end %>
+        <dt class="col-sm-5 text-muted">Contribution Amount</dt>
+        <dd class="col-sm-7 fw-bold text-primary fs-5"><%= number_to_currency(@gov_deduction_bracket.amount, unit: "₱") %></dd>
+      </dl>
+    </div>
+    <div class="card-footer bg-transparent d-flex gap-2">
+      <% if can_manage_settings? %>
+        <%= link_to "Edit", edit_gov_deduction_bracket_path(@gov_deduction_bracket), class: "btn btn-sm btn-outline-primary" %>
+        <%= button_to "Delete", @gov_deduction_bracket, method: :delete,
+              class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+              data: { turbo_confirm: "Delete this bracket?" } %>
+      <% end %>
+      <%= link_to "Back", gov_deduction_brackets_path, class: "btn btn-sm btn-outline-secondary ms-auto" %>
+    </div>
+  </div>
 </div>

@@ -1,40 +1,59 @@
-<h1 class="mb-4">Holidays</h1>
+<% content_for :title, "Holidays" %>
 
-<div class="mb-4 d-flex justify-content-between align-items-center">
-  <% if can_manage_settings? %>
-    <%= link_to "Add Holiday", new_holiday_path, class: "btn btn-primary" %>
-  <% end %>
-</div>
-
-<table class="table table-striped table-bordered table-hover table-sm">
-  <thead class="table-dark">
-    <tr>
-      <th>#</th>
-      <th>Date</th>
-      <th>Name</th>
-      <th>Type</th>
-      <th>Applies To</th>
-      <th>Notes</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @holidays.each_with_index do |holiday, idx| %>
-      <tr>
-        <td><%= idx + 1 %></td>
-        <td><%= holiday.date.strftime("%B %d, %Y") %></td>
-        <td><%= holiday.name %></td>
-        <td><%= holiday.holiday_type %></td>
-        <td><%= holiday.applies_to %></td>
-        <td><%= holiday.notes %></td>
-        <td>
-          <%= link_to "Show", holiday_path(holiday), class: "btn btn-sm btn-secondary" %>
-          <% if can_manage_settings? %>
-            <%= link_to "Edit", edit_holiday_path(holiday), class: "btn btn-sm btn-warning" %>
-            <%= button_to "Delete", holiday_path(holiday), method: :delete, data: { confirm: "Are you sure?" }, class: "btn btn-sm btn-danger" %>
-          <% end %>
-        </td>
-      </tr>
+<div class="container mt-4">
+  <%= page_header "Holidays", subtitle: "Regular and special non-working days used in pay computation.", icon: "calendar-event" do %>
+    <% if can_manage_settings? %>
+      <%= link_to new_holiday_path, class: "btn btn-primary" do %>
+        <i class="bi bi-plus-lg me-1"></i> Add Holiday
+      <% end %>
     <% end %>
-  </tbody>
-</table>
+  <% end %>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <% if @holidays.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-3">Date</th>
+                <th>Name</th>
+                <th class="text-center">Type</th>
+                <th>Applies To</th>
+                <th>Notes</th>
+                <th class="text-end pe-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @holidays.each do |holiday| %>
+                <tr>
+                  <td class="ps-3 fw-semibold text-nowrap"><%= holiday.date.strftime("%b %d, %Y") %></td>
+                  <td><%= holiday.name %></td>
+                  <td class="text-center">
+                    <% regular = holiday.holiday_type.to_s.downcase.include?("regular") %>
+                    <span class="badge rounded-pill <%= regular ? 'bg-danger' : 'bg-warning text-dark' %>">
+                      <%= holiday.holiday_type.to_s.titleize.presence || "—" %>
+                    </span>
+                  </td>
+                  <td><%= holiday.applies_to.presence || "All" %></td>
+                  <td class="text-muted small"><%= holiday.notes.presence || "—" %></td>
+                  <td class="text-end pe-3">
+                    <%= link_to "View", holiday_path(holiday), class: "btn btn-sm btn-outline-secondary" %>
+                    <% if can_manage_settings? %>
+                      <%= link_to "Edit", edit_holiday_path(holiday), class: "btn btn-sm btn-outline-primary" %>
+                      <%= button_to "Delete", holiday_path(holiday), method: :delete,
+                            class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                            data: { turbo_confirm: "Delete this holiday?" } %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <%= empty_state "No holidays added yet.", icon: "calendar-x" %>
+      <% end %>
+    </div>
+  </div>
+</div>

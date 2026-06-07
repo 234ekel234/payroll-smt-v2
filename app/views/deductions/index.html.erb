@@ -1,15 +1,12 @@
+<% content_for :title, "Deductions" %>
 <div class="container mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h2"><i class="bi bi-gear-wide-connected text-primary"></i> Master Deductions List</h1>
-      <p class="text-muted">Manage standard government rates and fixed company deductions.</p>
-    </div>
+  <%= page_header "Master Deductions", subtitle: "Reusable deduction templates (government rates and fixed company deductions).", icon: "gear-wide-connected" do %>
     <% if can_manage_operations? %>
-    <%= link_to new_deduction_path, class: "btn btn-primary shadow-sm btn-lg" do %>
-      <i class="bi bi-plus-circle"></i> Create New Deduction
+      <%= link_to new_deduction_path, class: "btn btn-primary" do %>
+        <i class="bi bi-plus-circle me-1"></i> Create New Deduction
+      <% end %>
     <% end %>
-    <% end %>
-  </div>
+  <% end %>
 
   <div class="card shadow-sm border-0">
     <div class="table-responsive">

@@ -1,15 +1,12 @@
-<div class="mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
-    <div>
-      <h1 class="h3 mb-1 fw-bold">Shift Templates</h1>
-      <p class="text-muted mb-0">Work schedules that can be assigned to employees.</p>
-    </div>
+<% content_for :title, "Shifts" %>
+<div class="container mt-4">
+  <%= page_header "Shift Templates", subtitle: "Work schedules that can be assigned to employees.", icon: "clock" do %>
     <% if can_manage_settings? %>
-    <%= link_to new_shift_path, class: "btn btn-primary shadow-sm" do %>
-      <i class="bi bi-plus-circle me-1"></i> Add Shift
+      <%= link_to new_shift_path, class: "btn btn-primary" do %>
+        <i class="bi bi-plus-circle me-1"></i> Add Shift
+      <% end %>
     <% end %>
-    <% end %>
-  </div>
+  <% end %>
 
   <div class="card shadow-sm border-0">
     <div class="table-responsive">

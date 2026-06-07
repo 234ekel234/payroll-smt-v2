@@ -1,16 +1,38 @@
-<h1>Holiday Details</h1>
+<% content_for :title, @holiday.name %>
 
-<p>
-  <strong>Date:</strong> <%= @holiday.date.strftime("%B %d, %Y") %><br>
-  <strong>Name:</strong> <%= @holiday.name %><br>
-  <strong>Type:</strong> <%= @holiday.holiday_type %><br>
-  <strong>Applies To:</strong> <%= @holiday.applies_to %><br>
-  <strong>Notes:</strong> <%= @holiday.notes %>
-</p>
+<div class="container mt-4" style="max-width: 640px;">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><%= link_to "Holidays", holidays_path %></li>
+      <li class="breadcrumb-item active"><%= @holiday.name %></li>
+    </ol>
+  </nav>
 
-<div class="d-flex gap-2">
-  <% if can_manage_settings? %>
-    <%= link_to "Edit", edit_holiday_path(@holiday), class: "btn btn-warning" %>
-  <% end %>
-  <%= link_to "Back", holidays_path, class: "btn btn-secondary" %>
+  <div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-primary"><%= @holiday.name %></h5>
+      <% regular = @holiday.holiday_type.to_s.downcase.include?("regular") %>
+      <span class="badge rounded-pill <%= regular ? 'bg-danger' : 'bg-warning text-dark' %>">
+        <%= @holiday.holiday_type.to_s.titleize %>
+      </span>
+    </div>
+    <div class="card-body p-4">
+      <dl class="row mb-0">
+        <dt class="col-sm-4 text-muted">Date</dt>
+        <dd class="col-sm-8 fw-semibold"><%= @holiday.date.strftime("%A, %B %d, %Y") %></dd>
+
+        <dt class="col-sm-4 text-muted">Applies To</dt>
+        <dd class="col-sm-8"><%= @holiday.applies_to.presence || "All" %></dd>
+
+        <dt class="col-sm-4 text-muted">Notes</dt>
+        <dd class="col-sm-8"><%= @holiday.notes.presence || "—" %></dd>
+      </dl>
+    </div>
+    <div class="card-footer bg-transparent d-flex gap-2">
+      <% if can_manage_settings? %>
+        <%= link_to "Edit", edit_holiday_path(@holiday), class: "btn btn-sm btn-outline-primary" %>
+      <% end %>
+      <%= link_to "Back to Holidays", holidays_path, class: "btn btn-sm btn-outline-secondary" %>
+    </div>
+  </div>
 </div>

@@ -1,23 +1,16 @@
-<div class="mt-4">
-  <%# Header Section %>
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h3 text-dark fw-bold mb-0">Daily Time Records</h1>
-      <p class="text-muted small">Comprehensive audit of employee attendance and shift slicing.</p>
-    </div>
-    
+<% content_for :title, "Attendance" %>
+<div class="container mt-4">
+  <%= page_header "Daily Time Records", subtitle: "Comprehensive audit of employee attendance and shift slicing.", icon: "clock-history" do %>
     <% if can_manage_operations? %>
-    <div class="d-flex gap-2">
-      <%= form_with url: import_google_daily_time_records_path, local: true, method: :post, class: "d-inline-flex gap-2 p-2 bg-white rounded border shadow-sm align-items-center" do |f| %>
+      <%= form_with url: import_google_daily_time_records_path, local: true, method: :post, class: "d-inline-flex gap-2 p-2 bg-white rounded border align-items-center" do |f| %>
         <small class="text-muted fw-bold text-uppercase" style="font-size: 0.7rem;">Google Sync:</small>
         <%= f.text_field :spreadsheet_id, placeholder: "Sheet ID...", class: "form-control form-control-sm", style: "width: 180px;" %>
-        <button type="submit" class="btn btn-sm btn-info text-white px-3 rounded-pill d-flex align-items-center shadow-sm">
+        <button type="submit" class="btn btn-sm btn-info text-white px-3 d-flex align-items-center">
           <i class="bi bi-arrow-repeat me-1"></i> Sync Data
         </button>
       <% end %>
-    </div>
     <% end %>
-  </div>
+  <% end %>
 
   <%# Search & Filter Section %>
   <div class="card shadow-sm border-0 mb-4 bg-light">

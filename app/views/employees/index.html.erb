@@ -1,16 +1,21 @@
 <%# app/views/employees/index.html.erb %>
+<% content_for :title, "Employees" %>
 
 <div class="container mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
-    <div>
-      <h1 class="h3 mb-1 text-dark fw-bold">Employee Directory</h1>
-      <p class="text-muted mb-0">Total Workforce: <span class="badge bg-secondary"><%= @employees.count %></span></p>
-    </div>
+  <%= page_header "Employee Directory", subtitle: "Manage employee records, schedules, and pay information.", icon: "people" do %>
     <% if can_manage_operations? %>
-      <%= link_to new_employee_path, class: "btn btn-primary shadow-sm rounded-pill" do %>
+      <%= link_to new_employee_path, class: "btn btn-primary" do %>
         <i class="bi bi-person-plus-fill me-1"></i> Add New Employee
       <% end %>
     <% end %>
+  <% end %>
+
+  <%# Summary stats %>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><%= stat_tile "Total Employees", Employee.count, icon: "people-fill" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Active", Employee.where(active: true).count, icon: "person-check-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Companies", Employee.where.not(company: [nil, ""]).distinct.count(:company), icon: "buildings", accent: "#f59e0b" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Showing", @employees.count, icon: "funnel", accent: "#4f46e5" %></div>
   </div>
 
   <%# --- Filter Section --- %>

@@ -1,21 +1,25 @@
-<div class="mt-4">
-  <%# HEADER SECTION %>
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h2 mb-1"><i class="bi bi-wallet2 text-primary"></i> Payroll Records</h1>
-      <p class="text-muted mb-0">Batch generate payroll or manage individual audit-ready snapshots.</p>
-    </div>
-    <div class="d-flex gap-2">
-      <% if can_manage_operations? %>
-        <button class="btn btn-primary shadow-sm" type="button" data-bs-toggle="collapse" data-bs-target="#batchGenerator">
-          <i class="bi bi-plus-circle me-1"></i> New Payroll Batch
-        </button>
-      <% end %>
+<% content_for :title, "Payroll" %>
+<div class="container mt-4">
+  <%= page_header "Payroll Records", subtitle: "Batch-generate payroll or manage individual audit-ready snapshots.", icon: "wallet2" do %>
+    <% if can_manage_operations? %>
+      <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#batchGenerator">
+        <i class="bi bi-plus-circle me-1"></i> New Payroll Batch
+      </button>
+    <% end %>
+    <%= link_to deductions_path, class: "btn btn-outline-secondary" do %>
+      <i class="bi bi-gear-wide-connected me-1"></i> Deduction Settings
+    <% end %>
+  <% end %>
 
-      <%= link_to deductions_path, class: "btn btn-outline-secondary shadow-sm" do %>
-        <i class="bi bi-gear-wide-connected"></i> Deduction Settings
-      <% end %>
-    </div>
+  <%# Summary of the filtered period %>
+  <% _gross = @payrolls.sum { |p| p.gross_pay.to_f } %>
+  <% _ded   = @payrolls.sum { |p| p.total_deductions.to_f } %>
+  <% _net   = @payrolls.sum { |p| p.net_pay.to_f } %>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><%= stat_tile "Payslips", @payrolls.size, icon: "receipt" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Gross", number_to_currency(_gross, unit: "₱"), icon: "cash-stack", accent: "#4f46e5" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Deductions", number_to_currency(_ded, unit: "₱"), icon: "dash-circle", accent: "#ef4444" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Net Pay", number_to_currency(_net, unit: "₱"), icon: "wallet-fill", accent: "#10b981" %></div>
   </div>
 
   <%# BATCH GENERATOR CARD (Collapsible) %>

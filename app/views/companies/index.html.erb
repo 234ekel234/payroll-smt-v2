@@ -1,14 +1,13 @@
 <% content_for :title, "Companies" %>
 
 <div class="container mt-4">
-  <div class="card shadow-sm border-0">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
-      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-buildings me-1"></i> Companies</h5>
-      <%= link_to new_company_path, class: "btn btn-primary btn-sm" do %>
-        <i class="bi bi-plus-lg me-1"></i> New Company
-      <% end %>
-    </div>
+  <%= page_header "Companies", subtitle: "Company metadata — payroll cutoff, bank, and HR contact.", icon: "buildings" do %>
+    <%= link_to new_company_path, class: "btn btn-primary" do %>
+      <i class="bi bi-plus-lg me-1"></i> New Company
+    <% end %>
+  <% end %>
 
+  <div class="card">
     <div class="card-body p-0">
       <% if @companies.any? %>
         <div class="table-responsive">
