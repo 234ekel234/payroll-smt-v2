@@ -98,8 +98,9 @@ The heart of the system. Pay is computed precisely from each employee's actual a
 - **Print-ready PDF payslips** and **Excel payslips** using company-specific templates
 - **Bulk printing** — produce payslips for an entire batch at once
 - **Payroll summary export** to Excel — **automatically separated into one tab per company**
-- **Attendance report** — absences, late counts, total hours, and overtime per employee,
-  filterable by company and date range
+- **Attendance calendar** — a per-employee monthly calendar with each day color-coded
+  (present, absent, holiday, rest day), showing clock in/out, late minutes, and overtime,
+  plus monthly totals; filterable by company, employee, and month
 - **13th-month pay report** — computed per Philippine standard (total basic pay ÷ 12),
   with year and company filters and totals
 

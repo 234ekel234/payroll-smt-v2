@@ -1,54 +1,47 @@
 class ReportsController < ApplicationController
+  # Monthly attendance calendar for a single employee.
   def attendance
-    @start_date = Date.parse(params[:start_date].presence || Date.today.beginning_of_month.to_s)
-    @end_date = Date.parse(params[:end_date].presence || Date.today.end_of_month.to_s)
+    @month       = parse_month(params[:month]) || Date.today.beginning_of_month
+    @month_start = @month.beginning_of_month
+    @month_end   = @month.end_of_month
+    @prev_month  = (@month << 1).strftime("%Y-%m")
+    @next_month  = (@month >> 1).strftime("%Y-%m")
 
-    employees = Employee.all
+    @companies = Employee.where.not(company: [ nil, "" ]).distinct.pluck(:company).sort
+    @company   = params[:company].presence
 
-    if params[:employee_name].present?
-      employees = employees.where("name ILIKE ?", "%#{params[:employee_name]}%")
+    scope = Employee.order(:name)
+    scope = scope.where(company: @company) if @company
+    @employees = scope
+    @employee  = @employees.find_by(id: params[:employee_id]) || @employees.first
+    return unless @employee
+
+    dtrs     = @employee.daily_time_records.where(date: @month_start..@month_end).index_by(&:date)
+    holidays = Holiday.where(date: @month_start..@month_end).index_by(&:date)
+
+    @days = (@month_start..@month_end).map do |date|
+      dtr      = dtrs[date]
+      holiday  = holidays[date]
+      work_day = @employee.work_days.include?(date.strftime("%A"))
+      status =
+        if dtr                  then :present
+        elsif holiday           then :holiday
+        elsif !work_day         then :rest
+        elsif date > Date.today then :future
+        else                         :absent
+        end
+      { date: date, dtr: dtr, holiday: holiday, work_day: work_day, status: status }
     end
 
-    if params[:company].present?
-      employees = employees.where(company: params[:company])
-    end
-
-    @report_data = employees.includes(:daily_time_records).map do |employee|
-      # 1. Get existing records in range
-      records = employee.daily_time_records.where(date: @start_date..@end_date)
-
-      # 2. Calculate Actual Absences
-      # Get all dates in range that match the employee's work_days
-      expected_work_dates = (@start_date..@end_date).select do |date|
-        employee.work_days.include?(date.strftime("%A"))
-      end
-
-      # Dates they actually have a DTR for
-      dates_present = records.pluck(:date)
-
-      # Absence = Expected dates minus dates where a record exists
-      absence_count = (expected_work_dates - dates_present).count
-
-      # 3. Existing calculations for lates/hours
-      total_minutes = records.inject(0) do |sum, r|
-        (r.clock_in && r.clock_out) ? sum + ((r.clock_out - r.clock_in) / 60).to_i : sum
-      end
-
-      late_freq = records.where("late_minutes > 0").count.to_i
-
-      {
-        employee: employee,
-        late_count: late_freq,
-        total_late_minutes: records.sum { |r| r.late_minutes.to_i }.to_i,
-        absence_count: absence_count, # <--- Now dynamic!
-        work_hours: (total_minutes / 60.0).round(2),
-        ot_hours: (records.sum { |r| r.overtime_minutes.to_i } / 60.0).round(2)
-      }
-    end
-
-    if params[:late_filter].present?
-      @report_data.select! { |d| d[:late_count] >= params[:late_filter].to_i }
-    end
+    records = dtrs.values
+    @stats = {
+      present:      @days.count { |d| d[:status] == :present },
+      absent:       @days.count { |d| d[:status] == :absent },
+      late_count:   records.count { |r| r.late_minutes.to_i.positive? },
+      late_minutes: records.sum { |r| r.late_minutes.to_i },
+      ot_hours:     (records.sum { |r| r.overtime_minutes.to_i } / 60.0).round(1),
+      work_hours:   (records.sum { |r| worked_minutes(r) } / 60.0).round(1)
+    }
   end
 
   def thirteenth_month
@@ -64,5 +57,22 @@ class ReportsController < ApplicationController
     end
     # Only show employees with earnings in the year.
     @rows.reject! { |r| r[:ytd_basic].zero? } if params[:hide_zero] == "1"
+  end
+
+  private
+
+  # Accepts an HTML month input ("YYYY-MM"); returns the first of that month.
+  def parse_month(value)
+    return nil if value.blank?
+
+    Date.strptime(value, "%Y-%m").beginning_of_month
+  rescue ArgumentError
+    nil
+  end
+
+  def worked_minutes(dtr)
+    return 0 unless dtr.clock_in && dtr.clock_out
+
+    ((dtr.clock_out - dtr.clock_in) / 60).to_i
   end
 end

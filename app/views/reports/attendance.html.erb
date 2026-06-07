@@ -1,129 +1,126 @@
-<% content_for :title, "Attendance Report" %>
+<% content_for :title, "Attendance Calendar" %>
 <div class="container mt-4">
-  <%= page_header "Attendance Summary", subtitle: "Lates, absences, and total rendered hours for the selected period.", icon: "calendar-check" %>
+  <%= page_header "Attendance Calendar", subtitle: "Monthly attendance at a glance — present, absent, late, rest days, and holidays.", icon: "calendar-month" %>
 
-  <%# Advanced Filter Card %>
-  <div class="card shadow-sm border-0 mb-4">
-    <div class="card-body p-3 bg-white">
-      <%= form_with url: attendance_report_path, method: :get, class: "row g-3 align-items-end" do |f| %>
-        
-        <%# Date Range Filters %>
-        <div class="col-md-2">
-          <label class="small fw-bold text-muted">Start Date</label>
-          <%= f.date_field :start_date, value: @start_date, class: "form-control form-control-sm" %>
+  <%# ---------- Filter bar ---------- %>
+  <div class="card mb-4">
+    <div class="card-body">
+      <%= form_with url: attendance_report_path, method: :get, class: "row g-2 align-items-end" do |f| %>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Company</label>
+          <%= f.select :company, @companies, { include_blank: "All Companies", selected: @company },
+                { class: "form-select form-select-sm", onchange: "this.form.submit()" } %>
         </div>
-        
-        <div class="col-md-2">
-          <label class="small fw-bold text-muted">End Date</label>
-          <%= f.date_field :end_date, value: @end_date, class: "form-control form-control-sm" %>
+        <div class="col-6 col-md-4">
+          <label class="form-label small mb-1">Employee</label>
+          <%= f.select :employee_id,
+                @employees.map { |e| [ e.name, e.id ] },
+                { selected: @employee&.id },
+                { class: "form-select form-select-sm", onchange: "this.form.submit()" } %>
         </div>
-
-        <%# New: Employee Search %>
-        <div class="col-md-3">
-          <label class="small fw-bold text-muted">Search Employee</label>
-          <%= f.text_field :employee_name, value: params[:employee_name], placeholder: "Type name...", class: "form-control form-control-sm" %>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Month</label>
+          <%= f.month_field :month, value: @month.strftime("%Y-%m"), class: "form-control form-control-sm" %>
         </div>
-
-        <%# New: Company Filter %>
-        <div class="col-md-2">
-          <label class="small fw-bold text-muted">Company</label>
-          <%= f.select :company, Employee.pluck(:company).compact.uniq, { include_blank: "All Companies", selected: params[:company] }, { class: "form-select form-select-sm" } %>
-        </div>
-
-        <%# New: Late Frequency Filter %>
-        <div class="col-md-2">
-          <label class="small fw-bold text-muted">Late Count</label>
-          <%= f.select :late_filter, [["Show All", ""], ["3+ Lates (High Risk)", "3"], ["5+ Lates (Critical)", "5"]], { selected: params[:late_filter] }, { class: "form-select form-select-sm" } %>
-        </div>
-
-        <div class="col-md-1">
-          <%= f.submit "Filter", class: "btn btn-sm btn-primary w-100" %>
+        <div class="col-6 col-md-2">
+          <%= f.submit "Apply", class: "btn btn-sm btn-dark w-100" %>
         </div>
       <% end %>
     </div>
   </div>
 
-  <%# Table Section %>
-  <div class="card shadow-sm border-0">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light border-bottom">
-          <tr class="text-secondary small text-uppercase">
-            <th class="ps-3 py-3">Employee</th>
-            <th class="text-center">Lates (Freq)</th>
-            <th class="text-center">Late (Total Mins)</th>
-            <th class="text-center">Absences</th>
-            <th class="text-center">Work Hours</th>
-            <th class="text-center">OT Hours</th>
-            <th class="text-end pe-3">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if @report_data.any? %>
-            <% @report_data.each do |data| %>
-              <tr>
-                <td class="ps-3">
-                  <div class="fw-bold text-dark"><%= data[:employee]&.name || "Deleted/Unknown Employee" %></div>
-                  <small class="text-muted"><%= data[:employee]&.company || "N/A" %></small>
-                </td>
-                
-                <td class="text-center">
-                  <% if data[:late_count] > 0 %>
-                    <span class="badge rounded-pill <%= data[:late_count] > 3 ? 'bg-danger' : 'bg-warning text-dark' %>">
-                      <%= data[:late_count] %> times
-                    </span>
-                  <% else %>
-                    <span class="text-success small"><i class="bi bi-check-circle-fill"></i> Perfect</span>
-                  <% end %>
-                </td>
-
-                <td class="text-center">
-                  <% if data[:total_late_minutes] > 0 %>
-                    <span class="text-danger fw-bold"><%= data[:total_late_minutes] %> <small>min</small></span>
-                  <% else %>
-                    <span class="text-muted small">-</span>
-                  <% end %>
-                </td>
-
-                <td class="text-center">
-                  <% if data[:absence_count] > 0 %>
-                    <span class="badge bg-dark rounded-pill"><%= data[:absence_count] %></span>
-                  <% else %>
-                    <span class="text-muted small">0</span>
-                  <% end %>
-                </td>
-
-                <td class="text-center">
-                  <div class="fw-bold"><%= data[:work_hours] %>h</div>
-                  <div class="progress mt-1" style="height: 4px; width: 60px; margin: 0 auto;">
-                    <% max_hours = ((@end_date - @start_date).to_i + 1) * 8.0 %>
-                    <% progress = [data[:work_hours] / max_hours * 100, 100].min %>
-                    <div class="progress-bar bg-primary" style="width: <%= progress %>%"></div>
-                  </div>
-                </td>
-
-                <td class="text-center text-primary fw-bold">
-                  <%= data[:ot_hours] > 0 ? "#{data[:ot_hours]}h" : "-" %>
-                </td>
-
-                <td class="text-end pe-3">
-                  <% if data[:employee] %>
-                    <%= link_to daily_time_records_path(employee_name: data[:employee].name, start_date: @start_date, end_date: @end_date), class: "btn btn-sm btn-outline-secondary py-1 px-3" do %>
-                      View Logs
-                    <% end %>
-                  <% end %>
-                </td>
-              </tr>
-            <% end %>
-          <% else %>
-            <tr>
-              <td colspan="7" class="text-center py-5 text-muted">
-                <i class="bi bi-inbox h1 d-block"></i> No records found.
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+  <% if @employee.nil? %>
+    <div class="card"><div class="card-body"><%= empty_state "No employees found for this company.", icon: "people" %></div></div>
+  <% else %>
+    <%# ---------- Month nav + employee ---------- %>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h5 class="mb-0 fw-bold"><%= @employee.name %></h5>
+        <small class="text-muted"><%= @employee.company.presence || "—" %></small>
+      </div>
+      <div class="btn-group">
+        <%= link_to "‹ Prev", attendance_report_path(month: @prev_month, employee_id: @employee.id, company: @company), class: "btn btn-sm btn-outline-secondary" %>
+        <span class="btn btn-sm btn-light disabled fw-semibold"><%= @month.strftime("%B %Y") %></span>
+        <%= link_to "Next ›", attendance_report_path(month: @next_month, employee_id: @employee.id, company: @company), class: "btn btn-sm btn-outline-secondary" %>
+      </div>
     </div>
-  </div>
+
+    <%# ---------- Monthly stat tiles ---------- %>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-2"><%= stat_tile "Present", @stats[:present], icon: "check-circle", accent: "#10b981" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Absent", @stats[:absent], icon: "x-circle", accent: "#ef4444" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Late (times)", @stats[:late_count], icon: "alarm", accent: "#f59e0b" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Late (mins)", @stats[:late_minutes], icon: "stopwatch", accent: "#f59e0b" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Work Hrs", @stats[:work_hours], icon: "clock", accent: "#4f46e5" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "OT Hrs", @stats[:ot_hours], icon: "plus-circle", accent: "#0ea5e9" %></div>
+    </div>
+
+    <%# ---------- Calendar ---------- %>
+    <div class="card">
+      <div class="card-body">
+        <div class="cal-grid mb-2">
+          <% %w[Sun Mon Tue Wed Thu Fri Sat].each do |dow| %>
+            <div class="cal-dow"><%= dow %></div>
+          <% end %>
+        </div>
+
+        <div class="cal-grid">
+          <%# leading blanks before the 1st (week starts Sunday) %>
+          <% @month_start.wday.times do %>
+            <div class="cal-cell cal-cell--blank"></div>
+          <% end %>
+
+          <% @days.each do |d| %>
+            <% cls = { present: "cal-present", absent: "cal-absent", holiday: "cal-holiday", rest: "cal-rest", future: "cal-future" }[d[:status]] %>
+            <div class="cal-cell <%= cls %> <%= 'cal-cell--today' if d[:date] == Date.today %>">
+              <div class="d-flex justify-content-between align-items-start">
+                <span class="cal-daynum"><%= d[:date].day %></span>
+                <% if d[:dtr]&.late_minutes.to_i.positive? %>
+                  <span class="badge bg-warning text-dark" style="font-size:.6rem;">Late <%= d[:dtr].late_minutes %>m</span>
+                <% end %>
+              </div>
+
+              <% case d[:status] %>
+              <% when :present %>
+                <% if d[:dtr].clock_in && d[:dtr].clock_out %>
+                  <div class="text-success" style="font-size:.7rem;">
+                    <%= d[:dtr].clock_in.strftime("%H:%M") %>–<%= d[:dtr].clock_out.strftime("%H:%M") %>
+                  </div>
+                <% else %>
+                  <span class="cal-tag" style="background:#d1fae5;color:#065f46;">Present</span>
+                <% end %>
+                <% if d[:dtr].overtime_minutes.to_i.positive? %>
+                  <div class="text-primary" style="font-size:.65rem;">OT <%= (d[:dtr].overtime_minutes / 60.0).round(1) %>h</div>
+                <% end %>
+              <% when :absent %>
+                <span class="cal-tag" style="background:#fee2e2;color:#991b1b;">Absent</span>
+              <% when :holiday %>
+                <span class="cal-tag" style="background:#dbeafe;color:#1e40af;" title="<%= d[:holiday].name %>">
+                  <i class="bi bi-stars"></i> <%= d[:holiday].name.to_s.truncate(14) %>
+                </span>
+              <% when :rest %>
+                <span class="cal-tag text-muted">Rest day</span>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+
+        <%# Legend %>
+        <div class="cal-legend mt-3 pt-3 border-top text-muted">
+          <span><span class="sw" style="background:#ecfdf5;border-color:#a7f3d0;"></span>Present</span>
+          <span><span class="sw" style="background:#fef2f2;border-color:#fecaca;"></span>Absent</span>
+          <span><span class="sw" style="background:#eff6ff;border-color:#bfdbfe;"></span>Holiday</span>
+          <span><span class="sw" style="background:#f8fafc;"></span>Rest day</span>
+          <span><i class="bi bi-square" style="outline:2px solid var(--app-primary);"></i> Today</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <%= link_to daily_time_records_path(employee_name: @employee.name, start_date: @month_start, end_date: @month_end),
+            class: "btn btn-sm btn-outline-secondary" do %>
+        <i class="bi bi-list-ul me-1"></i> View detailed logs
+      <% end %>
+    </div>
+  <% end %>
 </div>
