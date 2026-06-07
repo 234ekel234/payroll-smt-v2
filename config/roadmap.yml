@@ -58,13 +58,13 @@ features:
       - { text: "Migrate employee company string -> company_id", done: false }
 
   - name: "Government ID fields on employees"
-    status: idea
+    status: done
     priority: low
-    progress: 0
-    description: "Add SSS/PhilHealth/Pag-IBIG/TIN numbers to employee profiles."
+    progress: 100
+    description: "SSS/PhilHealth/Pag-IBIG/TIN on employee profiles, surfaced on form, show page, and payslips."
     tasks:
-      - { text: "Add ID number columns", done: false }
-      - { text: "Surface on form + payslips", done: false }
+      - { text: "Add ID number columns", done: true }
+      - { text: "Surface on form + payslips", done: true }
 
   - name: "Deduction pending -> resolved workflow"
     status: planned

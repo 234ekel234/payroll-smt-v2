@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_045004) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_050054) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -64,13 +64,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_045004) do
     t.datetime "created_at", null: false
     t.boolean "landbank_atm"
     t.string "name"
+    t.string "pagibig_number"
     t.string "person_id"
+    t.string "philhealth_number"
     t.text "rest_days", default: ["Saturday", "Sunday"], array: true
     t.string "schedule"
     t.time "shift_end"
     t.bigint "shift_id"
     t.time "shift_start"
+    t.string "sss_number"
     t.string "status_of_employment"
+    t.string "tin"
     t.datetime "updated_at", null: false
     t.text "work_days", default: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], array: true
     t.index ["person_id"], name: "index_employees_on_person_id", unique: true

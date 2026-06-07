@@ -55,6 +55,18 @@
                 <span class="text-secondary"><i class="bi bi-cash-stack me-1"></i> Cash</span>
               <% end %>
             </dd>
+
+            <dt class="col-sm-4 text-muted pt-2">SSS No.</dt>
+            <dd class="col-sm-8 pt-2"><%= @employee.sss_number.presence || "—" %></dd>
+
+            <dt class="col-sm-4 text-muted">PhilHealth No.</dt>
+            <dd class="col-sm-8"><%= @employee.philhealth_number.presence || "—" %></dd>
+
+            <dt class="col-sm-4 text-muted">Pag-IBIG No.</dt>
+            <dd class="col-sm-8"><%= @employee.pagibig_number.presence || "—" %></dd>
+
+            <dt class="col-sm-4 text-muted">TIN</dt>
+            <dd class="col-sm-8"><%= @employee.tin.presence || "—" %></dd>
           </dl>
         </div>
 

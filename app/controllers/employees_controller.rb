@@ -116,6 +116,10 @@ class EmployeesController < ApplicationController
       :allowance_per_day,
       :landbank_atm,
       :active,            # Added to support employment status toggles
+      :sss_number,        # Government IDs (informational; surfaced on payslips)
+      :philhealth_number,
+      :pagibig_number,
+      :tin,
       :shift_id,          # CRITICAL: Allows saving the Shift template selection
       :shift_start,       # Kept for individual overrides
       :shift_end,

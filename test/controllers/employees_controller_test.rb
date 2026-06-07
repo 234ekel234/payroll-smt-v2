@@ -46,4 +46,16 @@ class EmployeesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to employees_url
   end
+
+  test "should persist government id fields" do
+    patch employee_url(@employee), params: { employee: {
+      sss_number: "34-1234567-8", philhealth_number: "12-345678901-2",
+      pagibig_number: "1234-5678-9012", tin: "123-456-789-000"
+    } }
+    @employee.reload
+    assert_equal "34-1234567-8", @employee.sss_number
+    assert_equal "12-345678901-2", @employee.philhealth_number
+    assert_equal "1234-5678-9012", @employee.pagibig_number
+    assert_equal "123-456-789-000", @employee.tin
+  end
 end

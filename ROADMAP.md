@@ -66,10 +66,10 @@ Known gaps (from spec review):
 - [ ] Update filters/reports to use association
 
 ### 4. Government ID Fields on Employees
-**Status:** 💡 Needs scoping
+**Status:** ✅ Done
 
-- [ ] Add `sss_number`, `philhealth_number`, `pagibig_number`, `tin`
-- [ ] Surface on employee form + payslips
+- [x] Add `sss_number`, `philhealth_number`, `pagibig_number`, `tin`
+- [x] Surface on employee form + show page + payslips (SSS/TIN, when present)
 
 ### 4b. Unify Deductions into Line Items (Option A)
 **Status:** ✅ Done · **Priority:** High · **Plan:** [DEDUCTIONS_MIGRATION.md](DEDUCTIONS_MIGRATION.md)
@@ -120,6 +120,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Government ID fields** on employees (`sss_number`, `philhealth_number`, `pagibig_number`, `tin`). Added to the employee form (new "Government IDs" section), the profile show page, and the payslip (SSS/TIN shown when present). Optional free-text fields. Test added; suite green.
 - **2026-06-07** — **Audit trail / version tracking** done (PaperTrail). `has_paper_trail` on Employee, Payroll, Deduction, DailyTimeRecord; `whodunnit` set from `Current.user` in ApplicationController. Admin-only `/audit_log` (who/what/when + field-level diff, filterable by record type & event) and a per-record "Change History" panel on show pages. Fixed a Psych 4 `safe_load` gotcha by permitting Time/Date/etc. in `ActiveRecord.yaml_column_permitted_classes` (otherwise changesets parse as empty). PayrollDeduction deliberately excluded (rebuilt on every recompute → would flood the log). 5 new tests; suite 120 runs, 0 failures.
 - **2026-06-07** — **Role-based UI button gating** (polish on Phase B). Hid write controls (New/Edit/Delete/Generate/Import/Bulk) from users who can't action them across all 16 operational + settings index/show views, using `can_manage_operations?` / `can_manage_settings?`. Read access unchanged. Server-side enforcement was already the security boundary; this removes dead-end buttons. Added UI-gating regression tests. Suite: 115 runs, 0 failures.
 - **2026-06-07** — **Authentication Phase B** done — role-based access control. `role` enum on users (viewer/hr/admin, default viewer); `Authorization` concern with `require_staff` (HR+) and `require_admin` guards wired into every controller's write actions; operational controllers require HR+, settings controllers (multipliers, gov brackets, shifts, holidays) require admin. Admin-only **Users CRUD** (`/users`) with safety guards (no self-delete, can't delete/demote the last admin). Navbar gates the Users link + shows a role badge. 15 new authorization/users tests; suite 112 runs, 0 failures. **Auth feature now complete.**

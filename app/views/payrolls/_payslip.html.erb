@@ -15,6 +15,12 @@
     <div style="flex: 1;">
       <table width="100%" style="border-collapse: collapse; font-size: 13px;">
         <tr><td style="padding: 2px 0;"><strong>NAME:</strong></td><td><%= payroll.employee.name %></td></tr>
+        <% if payroll.employee.sss_number.present? %>
+          <tr><td style="padding: 2px 0;"><strong>SSS:</strong></td><td><%= payroll.employee.sss_number %></td></tr>
+        <% end %>
+        <% if payroll.employee.tin.present? %>
+          <tr><td style="padding: 2px 0;"><strong>TIN:</strong></td><td><%= payroll.employee.tin %></td></tr>
+        <% end %>
         <tr><td style="padding: 2px 0;"><strong>PERIOD:</strong></td><td><%= payroll.start_date %> - <%= payroll.end_date %></td></tr>
         <tr><td style="padding: 2px 0;"><strong>DAILY RATE:</strong></td><td><%= number_to_currency(payroll.daily_rate, unit: "") %></td></tr>
         <tr style="border-bottom: 1px dashed #333;"><td style="padding: 2px 0;"><strong>DAYS WORKED:</strong></td><td><%= payroll.days_worked %></td></tr>
