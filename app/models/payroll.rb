@@ -1,4 +1,9 @@
 class Payroll < ApplicationRecord
+  # Audit trail (who changed what, when). Note: calculate_final_amounts! writes
+  # derived totals via update_columns, which intentionally bypasses versioning;
+  # versions capture the user-entered changes (gross_pay, status, dates, etc.).
+  has_paper_trail
+
   belongs_to :employee
   has_many :payroll_deductions, dependent: :destroy
   has_many :deductions, through: :payroll_deductions

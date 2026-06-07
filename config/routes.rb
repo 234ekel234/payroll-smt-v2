@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   end
   get 'attendance_report', to: 'reports#attendance'
   get 'roadmap', to: 'roadmap#show'
+  get 'audit_log', to: 'audit_logs#index'
   resources :daily_time_records do
     collection do
       post :import_file   # /daily_time_records/import_file

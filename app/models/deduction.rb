@@ -1,4 +1,7 @@
 class Deduction < ApplicationRecord
+  # Audit trail (who changed what, when)
+  has_paper_trail
+
   # Relationships
   has_many :employee_deductions, dependent: :destroy
   has_many :employees, through: :employee_deductions

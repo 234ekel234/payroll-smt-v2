@@ -7,4 +7,14 @@ class ApplicationController < ActionController::Base
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
   include Pagy::Backend
+
+  # Audit trail: tag every PaperTrail version with the acting user.
+  before_action :set_paper_trail_whodunnit
+
+  private
+
+  # Store the user id (as string) on each version's whodunnit column.
+  def user_for_paper_trail
+    Current.user&.id
+  end
 end

@@ -1,4 +1,7 @@
 class Employee < ApplicationRecord
+  # Audit trail (who changed what, when)
+  has_paper_trail
+
   # --- Associations ---
   belongs_to :shift, optional: true # The new template association
   

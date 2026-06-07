@@ -50,11 +50,13 @@ Known gaps (from spec review):
 **Permission matrix:** Admin = full + users + settings config · HR = operational (employees/attendance/payroll/deductions) + reports, read-only settings · Viewer = read-only everywhere. New users default to Viewer.
 
 ### 2. Audit Trail / Version Tracking
-**Status:** 📋 Planned · **Priority:** Medium
+**Status:** ✅ Done · **Priority:** Medium
 
-- [ ] Track who/what/when on payroll, deductions, employee records
-- [ ] Viewable history per record
-- [ ] (optional) rollback support
+- [x] Track who/what/when via PaperTrail on Employee, Payroll, Deduction, DailyTimeRecord
+- [x] Global admin-only `/audit_log` (filter by record type + event)
+- [x] Per-record "Change History" panel on show pages (admin-only)
+- [ ] (optional, not done) rollback support — PaperTrail supports `version.reify`; UI not built
+- _Note: PayrollDeduction intentionally not audited (rebuilt wholesale on every recompute → would flood the log; the Payroll record captures the meaningful change)._
 
 ### 3. Companies as First-Class Model
 **Status:** 💡 Needs scoping
@@ -118,6 +120,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Audit trail / version tracking** done (PaperTrail). `has_paper_trail` on Employee, Payroll, Deduction, DailyTimeRecord; `whodunnit` set from `Current.user` in ApplicationController. Admin-only `/audit_log` (who/what/when + field-level diff, filterable by record type & event) and a per-record "Change History" panel on show pages. Fixed a Psych 4 `safe_load` gotcha by permitting Time/Date/etc. in `ActiveRecord.yaml_column_permitted_classes` (otherwise changesets parse as empty). PayrollDeduction deliberately excluded (rebuilt on every recompute → would flood the log). 5 new tests; suite 120 runs, 0 failures.
 - **2026-06-07** — **Role-based UI button gating** (polish on Phase B). Hid write controls (New/Edit/Delete/Generate/Import/Bulk) from users who can't action them across all 16 operational + settings index/show views, using `can_manage_operations?` / `can_manage_settings?`. Read access unchanged. Server-side enforcement was already the security boundary; this removes dead-end buttons. Added UI-gating regression tests. Suite: 115 runs, 0 failures.
 - **2026-06-07** — **Authentication Phase B** done — role-based access control. `role` enum on users (viewer/hr/admin, default viewer); `Authorization` concern with `require_staff` (HR+) and `require_admin` guards wired into every controller's write actions; operational controllers require HR+, settings controllers (multipliers, gov brackets, shifts, holidays) require admin. Admin-only **Users CRUD** (`/users`) with safety guards (no self-delete, can't delete/demote the last admin). Navbar gates the Users link + shows a role badge. 15 new authorization/users tests; suite 112 runs, 0 failures. **Auth feature now complete.**
 - **2026-06-07** — **Authentication Phase A** done. Rails 8 built-in auth (`bin/rails generate authentication`): `User` + `Session` models with `has_secure_password` (bcrypt), `Authentication` concern locks down **all** controllers (`before_action :require_authentication`), sessions/passwords controllers opt out. Added `name` to users; seeded first admin (`db/seeds/users.rb`, ENV-overridable, default `admin@servicemasterph.com` / `changeme123`). Styled Bootstrap login page; navbar now hidden when logged out and shows an account dropdown + Sign out. Existing controller tests sign in via `sign_in_as` in setup. Suite green (97 runs, 0 failures). **Note: no roles yet — every signed-in user has full access (Phase B).**

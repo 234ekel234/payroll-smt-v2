@@ -39,13 +39,14 @@ features:
       - { text: "Phase B — Admin user-management UI", done: true }
 
   - name: "Audit trail / version tracking"
-    status: planned
+    status: done
     priority: medium
-    progress: 0
-    description: "Track who changed what and when on payroll, deductions, employees."
+    progress: 100
+    description: "PaperTrail tracks who changed what and when on core records; admin audit log + per-record history."
     tasks:
-      - { text: "Record changes with user + timestamp", done: false }
-      - { text: "Per-record history view", done: false }
+      - { text: "Record changes with user + timestamp (PaperTrail)", done: true }
+      - { text: "Global admin-only audit log with filters", done: true }
+      - { text: "Per-record history view (admin-only)", done: true }
 
   - name: "Companies as first-class model"
     status: idea

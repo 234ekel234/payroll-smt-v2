@@ -1,0 +1,22 @@
+<%# Renders a version's field-level changes. Local: version %>
+<% changes = audit_changeset(version) %>
+<% if changes.any? %>
+  <div class="small">
+    <% changes.each do |field, (old_val, new_val)| %>
+      <div>
+        <span class="fw-semibold"><%= field.humanize %>:</span>
+        <% if version.event == "create" %>
+          <span class="text-success"><%= audit_format_value(new_val) %></span>
+        <% elsif version.event == "destroy" %>
+          <span class="text-danger text-decoration-line-through"><%= audit_format_value(old_val) %></span>
+        <% else %>
+          <span class="text-muted text-decoration-line-through"><%= audit_format_value(old_val) %></span>
+          <i class="bi bi-arrow-right mx-1"></i>
+          <span class="text-success"><%= audit_format_value(new_val) %></span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <span class="text-muted small fst-italic">—</span>
+<% end %>

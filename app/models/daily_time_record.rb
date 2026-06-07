@@ -1,4 +1,7 @@
 class DailyTimeRecord < ApplicationRecord
+  # Audit trail (who changed what, when)
+  has_paper_trail
+
   belongs_to :employee
   has_many :time_slices, dependent: :destroy
 

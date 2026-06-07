@@ -1,0 +1,64 @@
+<% content_for :title, "Audit Log" %>
+
+<div class="container mt-4">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom flex-wrap gap-2">
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-clock-history me-1"></i> Audit Log</h5>
+
+      <%= form_with url: audit_log_path, method: :get, class: "d-flex gap-2" do |f| %>
+        <%= f.select :item_type,
+              options_for_select(AuditLogsController::AUDITED_TYPES.map { |t| [t.titleize, t] }, params[:item_type]),
+              { include_blank: "All records" }, { class: "form-select form-select-sm" } %>
+        <%= f.select :event,
+              options_for_select([%w[Created create], %w[Updated update], %w[Deleted destroy]], params[:event]),
+              { include_blank: "All events" }, { class: "form-select form-select-sm" } %>
+        <%= f.submit "Filter", class: "btn btn-sm btn-dark" %>
+        <%= link_to "Reset", audit_log_path, class: "btn btn-sm btn-outline-secondary" %>
+      <% end %>
+    </div>
+
+    <div class="card-body p-0">
+      <% if @versions.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>When</th>
+                <th>Who</th>
+                <th>Record</th>
+                <th class="text-center">Event</th>
+                <th>Changes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @versions.each do |version| %>
+                <tr>
+                  <td class="text-nowrap small"><%= version.created_at.strftime("%b %d, %Y %I:%M %p") %></td>
+                  <td class="small"><%= audit_actor(version, @actors) %></td>
+                  <td class="small fw-semibold"><%= audit_item_label(version) %></td>
+                  <td class="text-center">
+                    <span class="badge <%= audit_event_badge(version.event) %>"><%= version.event.titleize %></span>
+                  </td>
+                  <td>
+                    <%= render "shared/audit_changes", version: version %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+          No audit entries match these filters.
+        </div>
+      <% end %>
+    </div>
+
+    <% if @versions.any? %>
+      <div class="card-footer bg-white">
+        <%== pagy_bootstrap_nav(@pagy) if respond_to?(:pagy_bootstrap_nav) %>
+      </div>
+    <% end %>
+  </div>
+</div>
