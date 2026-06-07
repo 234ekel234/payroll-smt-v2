@@ -5,6 +5,14 @@
 # Edit this file to update the dashboard — no code changes needed.
 
 features:
+  - name: "In-app user manual"
+    status: done
+    priority: low
+    progress: 100
+    description: "User Manual nav tab renders USER_MANUAL.md as styled HTML (Redcarpet)."
+    tasks:
+      - { text: "Render markdown manual in-app", done: true }
+
   - name: "Employee payroll history view"
     status: done
     priority: high

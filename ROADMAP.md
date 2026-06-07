@@ -86,6 +86,11 @@ Known gaps (from spec review):
 - [x] Employee show page lists all attached payrolls (period, gross, deductions, net, status, link)
 - [x] Lifetime net total + count badge
 
+### 4d. In-App User Manual
+**Status:** ✅ Done
+
+- [x] "User Manual" nav tab renders `USER_MANUAL.md` as styled HTML (Redcarpet; tables, code, headings)
+
 ### 5. Deduction Pending → Resolved Workflow
 **Status:** ✅ Done
 
@@ -123,6 +128,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **In-app User Manual**. New "User Manual" nav tab renders the existing `USER_MANUAL.md` as styled HTML via Redcarpet (tables, code blocks, heading anchors). Available to all signed-in users. Test added; suite 146 runs, 0 failures.
 - **2026-06-07** — **13th month pay**. `ThirteenthMonthCalculator` computes total basic pay for the calendar year ÷ 12 (PH standard; basic excludes allowances/OT/premiums/ND). New report at `/thirteenth_month_report` with year + company filters, per-employee rows and totals. Nav reorganized: Attendance Report + 13th Month Pay now live under a **Reports** menu. 4 tests; suite 144 runs, 0 failures.
 - **2026-06-07** — **Installment-based cash advances**. New `CashAdvance` (principal, installment_amount, balance, status) + `CashAdvancePayment` ledger. During payroll generation, one installment per active advance is deducted as a line item, the balance decremented once (idempotent — re-generation reuses the ledgered payment), the final installment caps at the remaining balance, and the advance is marked `paid_off` at zero. Managed from the employee profile with a progress bar; cancel stops future installments. Audited. 8 tests; suite 140 runs, 0 failures.
 - **2026-06-07** — **Deduction pending → resolved workflow**. New `PendingDeduction` model (per-employee one-off: penalty/loan/cash advance) with status pending → applied → cancelled. Auto-applies as a payroll line item during generation and is marked `applied` (idempotent across re-generation; cancelled ones skipped). Managed from the employee profile (add/cancel/remove; applied ones link to their payroll). Audited via PaperTrail. 8 tests; suite 132 runs, 0 failures.

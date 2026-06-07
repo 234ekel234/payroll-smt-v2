@@ -1,0 +1,28 @@
+<% content_for :title, "User Manual" %>
+
+<div class="container mt-4 mb-5">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-book me-1"></i> User Manual</h5>
+    </div>
+    <div class="card-body p-4">
+      <div class="manual-content">
+        <%= @manual_html %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .manual-content { max-width: 900px; line-height: 1.6; }
+  .manual-content h1 { font-size: 1.9rem; font-weight: 700; margin-top: 1.5rem; }
+  .manual-content h2 { font-size: 1.45rem; font-weight: 600; margin-top: 2rem; padding-bottom: .3rem; border-bottom: 1px solid #eee; }
+  .manual-content h3 { font-size: 1.15rem; font-weight: 600; margin-top: 1.5rem; }
+  .manual-content table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
+  .manual-content table th, .manual-content table td { border: 1px solid #dee2e6; padding: .5rem .75rem; }
+  .manual-content table th { background: #f8f9fa; }
+  .manual-content code { background: #f3f3f3; padding: .1rem .35rem; border-radius: 3px; font-size: .875em; }
+  .manual-content pre { background: #f8f9fa; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  .manual-content hr { margin: 2rem 0; opacity: .15; }
+  .manual-content ul, .manual-content ol { padding-left: 1.5rem; }
+</style>
