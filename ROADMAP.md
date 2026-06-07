@@ -25,7 +25,7 @@ What already works:
 
 Known gaps (from spec review):
 
-- ❌ No authentication / authorization (anyone with URL has full access)
+- ✅ Authentication (login required app-wide) — added 2026-06-07; ❌ role-based authorization still pending (Phase B)
 - ❌ No audit trail / version tracking
 - ❌ Company is a string, not a first-class table
 - ❌ No government ID number fields (SSS/PhilHealth/Pag-IBIG/TIN) on employees
@@ -42,11 +42,10 @@ Known gaps (from spec review):
 > Add features here as we decide on them. Each gets a checklist so we can track sub-tasks.
 
 ### 1. Authentication & Roles
-**Status:** 📋 Planned · **Priority:** High
+**Status:** 🚧 In progress · **Priority:** High
 
-- [ ] Add user authentication (login/logout)
-- [ ] Role-based access (admin / HR / viewer)
-- [ ] Protect all controllers with `before_action`
+- [x] **Phase A** — Authentication (login/logout): Rails 8 built-in (User + Session, has_secure_password), all controllers locked down, seeded admin, styled login + navbar account menu
+- [ ] **Phase B** — Role-based access (admin / HR / viewer): add `role` to users, enforce per-action, admin user-management UI
 
 ### 2. Audit Trail / Version Tracking
 **Status:** 📋 Planned · **Priority:** Medium
@@ -117,6 +116,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Authentication Phase A** done. Rails 8 built-in auth (`bin/rails generate authentication`): `User` + `Session` models with `has_secure_password` (bcrypt), `Authentication` concern locks down **all** controllers (`before_action :require_authentication`), sessions/passwords controllers opt out. Added `name` to users; seeded first admin (`db/seeds/users.rb`, ENV-overridable, default `admin@servicemasterph.com` / `changeme123`). Styled Bootstrap login page; navbar now hidden when logged out and shows an account dropdown + Sign out. Existing controller tests sign in via `sign_in_as` in setup. Suite green (97 runs, 0 failures). **Note: no roles yet — every signed-in user has full access (Phase B).**
 - **2026-06-07** — Deductions unification **Phase 5 (Contract)** done — **migration COMPLETE**. Dropped the 11 hardcoded deduction columns from `payrolls`; deductions now live entirely in `payroll_deductions` line items. Statutory + manual amounts write line items directly (`apply_statutory_deductions` / `apply_amount_fields`); controller splits amount fields out of `payroll_params`; removed `sync_column_deductions!`/`rebuild_deduction_line_items!` and the obsolete `deductions:backfill` task. Adding a new deduction type now needs **no migration**. Suite green (85 runs, 0 failures).
 - **2026-06-07** — Fixed 5 failing `PayrollGeneratorAbsentHolidayTest` cases: the test helper called `absent_holiday_pay` with the old 2-arg signature; updated it to pass `period_dates` + `qualifying_dates` (lookback) matching the refactored method. **Test suite now fully green (0 failures, 0 errors).**
 - **2026-06-07** — Fixed Excel **payroll summary export** crash (`NoMethodError: change_border`). Root cause: rubyXL 3.4.x ships `change_contents`/`change_border` as convenience methods not loaded by `require "rubyXL"`; added `require "rubyXL/convenience_methods"`. This also restores `change_contents(nil)` template-cell clearing that was silently failing under `rescue nil`.

@@ -27,14 +27,16 @@ features:
       - { text: "Phase 5 — Contract: drop columns + dead helpers", done: true }
 
   - name: "Authentication & roles"
-    status: planned
+    status: in_progress
     priority: high
-    progress: 0
-    description: "Login/logout and role-based access (admin / HR / viewer)."
+    progress: 60
+    description: "Login/logout (done) and role-based access (admin / HR / viewer)."
     tasks:
-      - { text: "User authentication (login/logout)", done: false }
-      - { text: "Role-based access", done: false }
-      - { text: "Protect all controllers", done: false }
+      - { text: "Phase A — User authentication (login/logout)", done: true }
+      - { text: "Phase A — Protect all controllers", done: true }
+      - { text: "Phase A — Seed admin + styled login/navbar", done: true }
+      - { text: "Phase B — Role-based access (admin/HR/viewer)", done: false }
+      - { text: "Phase B — Admin user-management UI", done: false }
 
   - name: "Audit trail / version tracking"
     status: planned

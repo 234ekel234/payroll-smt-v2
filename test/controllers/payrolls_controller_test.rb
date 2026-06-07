@@ -2,6 +2,7 @@ require "test_helper"
 
 class PayrollsControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @payroll = payrolls(:one)
   end
 

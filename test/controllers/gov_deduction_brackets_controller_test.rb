@@ -2,6 +2,7 @@ require "test_helper"
 
 class GovDeductionBracketsControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @gov_deduction_bracket = gov_deduction_brackets(:sss_low)
   end
 

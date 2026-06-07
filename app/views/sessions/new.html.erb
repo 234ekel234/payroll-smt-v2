@@ -1,0 +1,44 @@
+<% content_for :title, "Sign in" %>
+
+<div class="container" style="max-width: 420px; margin-top: 8vh;">
+  <div class="card shadow border-0">
+    <div class="card-body p-4 p-md-5">
+      <div class="text-center mb-4">
+        <i class="bi bi-shield-lock fs-1 text-primary"></i>
+        <h4 class="fw-bold mt-2 mb-0">Payroll System</h4>
+        <p class="text-muted small">Sign in to continue</p>
+      </div>
+
+      <% if flash[:alert] %>
+        <div class="alert alert-danger py-2 small"><%= flash[:alert] %></div>
+      <% end %>
+      <% if flash[:notice] %>
+        <div class="alert alert-success py-2 small"><%= flash[:notice] %></div>
+      <% end %>
+
+      <%= form_with url: session_path do |form| %>
+        <div class="mb-3">
+          <%= form.label :email_address, "Email", class: "form-label small fw-bold" %>
+          <%= form.email_field :email_address, required: true, autofocus: true,
+                autocomplete: "username", value: params[:email_address],
+                class: "form-control", placeholder: "you@servicemasterph.com" %>
+        </div>
+
+        <div class="mb-3">
+          <%= form.label :password, "Password", class: "form-label small fw-bold" %>
+          <%= form.password_field :password, required: true,
+                autocomplete: "current-password", maxlength: 72,
+                class: "form-control", placeholder: "••••••••" %>
+        </div>
+
+        <div class="d-grid mb-3">
+          <%= form.submit "Sign in", class: "btn btn-primary btn-lg" %>
+        </div>
+      <% end %>
+
+      <div class="text-center">
+        <%= link_to "Forgot password?", new_password_path, class: "small text-muted text-decoration-none" %>
+      </div>
+    </div>
+  </div>
+</div>

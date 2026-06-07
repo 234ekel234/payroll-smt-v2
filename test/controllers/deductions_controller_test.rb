@@ -2,6 +2,7 @@ require "test_helper"
 
 class DeductionsControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @deduction = deductions(:one)
   end
 

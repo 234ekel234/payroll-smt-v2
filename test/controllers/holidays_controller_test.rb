@@ -2,6 +2,7 @@ require "test_helper"
 
 class HolidaysControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @holiday = holidays(:labor_day)
   end
 

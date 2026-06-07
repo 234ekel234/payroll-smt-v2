@@ -2,6 +2,7 @@ require "test_helper"
 
 class DailyTimeRecordsControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @daily_time_record = daily_time_records(:one)
   end
 

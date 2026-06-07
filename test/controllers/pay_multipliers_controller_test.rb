@@ -2,6 +2,7 @@ require "test_helper"
 
 class PayMultipliersControllerTest < ActionDispatch::IntegrationTest
   setup do
+    sign_in_as(users(:one))
     @pay_multiplier = pay_multipliers(:regular)
   end
 

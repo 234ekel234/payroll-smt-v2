@@ -1,5 +1,7 @@
 # config/routes.rb
 Rails.application.routes.draw do
+  resource :session
+  resources :passwords, param: :token
   resources :shifts
   resources :pay_multipliers
   resources :holidays

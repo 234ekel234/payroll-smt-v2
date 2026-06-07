@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_035821) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_041001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -145,6 +145,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_035821) do
     t.index ["employee_id"], name: "index_payrolls_on_employee_id"
   end
 
+  create_table "sessions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "ip_address"
+    t.datetime "updated_at", null: false
+    t.string "user_agent"
+    t.bigint "user_id", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
   create_table "shifts", force: :cascade do |t|
     t.time "break_end"
     t.time "break_start"
@@ -174,6 +183,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_035821) do
     t.index ["daily_time_record_id"], name: "index_time_slices_on_daily_time_record_id"
   end
 
+  create_table "users", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email_address", null: false
+    t.string "name"
+    t.string "password_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
   add_foreign_key "daily_time_records", "employees"
   add_foreign_key "employee_deductions", "deductions"
   add_foreign_key "employee_deductions", "employees"
@@ -181,5 +199,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_035821) do
   add_foreign_key "payroll_deductions", "deductions"
   add_foreign_key "payroll_deductions", "payrolls"
   add_foreign_key "payrolls", "employees"
+  add_foreign_key "sessions", "users"
   add_foreign_key "time_slices", "daily_time_records"
 end

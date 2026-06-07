@@ -1,3 +1,5 @@
+# puts "Seeding sign-in user..."
+load Rails.root.join("db/seeds/users.rb")
 # puts "Seeding employees..."
 load Rails.root.join("db/seeds/employees.rb")
 # puts "Seeding payrolls..."
