@@ -6,6 +6,10 @@ class Deduction < ApplicationRecord
 
   # Enums
   enum :amount_type, { fixed: 0, percentage: 1 }
+  # Unified deductions system (see DEDUCTIONS_MIGRATION.md). `category_kind` is a
+  # separate integer column from the legacy free-text `category` string.
+  enum :category_kind, DeductionCategories::CATEGORIES, prefix: true
+  enum :statutory_kind, DeductionCategories::STATUTORY_KINDS, prefix: :statutory
 
   # Callbacks
   before_save :normalize_name

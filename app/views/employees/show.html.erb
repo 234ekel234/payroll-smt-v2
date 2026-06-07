@@ -106,4 +106,68 @@
       <% end %>
     </div>
   </div>
+
+  <%# Payroll History %>
+  <div class="card shadow-sm border-0 mt-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">
+        <i class="bi bi-receipt me-1"></i> Payroll History
+        <span class="badge bg-secondary rounded-pill ms-1"><%= @payrolls.size %></span>
+      </h5>
+      <% if @payrolls.any? %>
+        <div class="text-end small text-muted">
+          Lifetime net:
+          <span class="fw-bold text-success">
+            <%= number_to_currency(@payrolls.sum { |p| p.net_pay.to_f }, unit: "₱") %>
+          </span>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="card-body p-0">
+      <% if @payrolls.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Period</th>
+                <th class="text-end">Gross</th>
+                <th class="text-end">Deductions</th>
+                <th class="text-end">Net Pay</th>
+                <th class="text-center">Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @payrolls.each do |payroll| %>
+                <tr>
+                  <td>
+                    <span class="fw-semibold">
+                      <%= payroll.start_date&.strftime("%b %d") %> – <%= payroll.end_date&.strftime("%b %d, %Y") %>
+                    </span>
+                  </td>
+                  <td class="text-end"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
+                  <td class="text-end text-danger"><%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
+                  <td class="text-end fw-bold text-success"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
+                  <td class="text-center">
+                    <span class="badge rounded-pill <%= payroll.status == 'processed' ? 'bg-success' : 'bg-warning text-dark' %>">
+                      <%= payroll.status&.titleize || "Draft" %>
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <%= link_to "View", payroll_path(payroll), class: "btn btn-sm btn-outline-primary" %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+          No payroll records yet for this employee.
+        </div>
+      <% end %>
+    </div>
+  </div>
 </div>

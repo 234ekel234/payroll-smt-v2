@@ -1,0 +1,124 @@
+# Payroll SMT — Roadmap & Feature Tracker
+
+Living document for planned changes and features. Update status as work lands.
+
+**Status legend:** ✅ Done · 🚧 In progress · 📋 Planned · 💡 Idea / needs scoping · ❌ Won't do (for now)
+
+---
+
+## Current State (Baseline — 2026-06-07)
+
+What already works:
+
+- ✅ Core payroll pipeline: gross → auto deductions → manual deductions → net pay
+- ✅ Overlapping hour types via `TimeSlice` (regular, OT, night diff, holiday, rest day, and combinations like `SNWH-RD-OT`)
+- ✅ Statutory deductions (SSS, PhilHealth, Pag-IBIG) from `GovDeductionBracket` tables
+- ✅ Manual deductions (cash advance, rice, groceries, materials, SSS/HDMF loans, standard `Deduction` records)
+- ✅ Late/undertime deductions from attendance
+- ✅ Employee CRUD + bulk update, shift assignment, active/inactive
+- ✅ Timesheet import (Excel/CSV + Google Sheets)
+- ✅ Payslips: Excel (caxlsx) + PDF (Grover), bulk print, summary download
+- ✅ Attendance report (absences, lates, OT) filterable by company
+- ✅ Multi-company support (string field on employee)
+- ✅ Flexible pay cycles (arbitrary start/end dates)
+- ✅ Payroll status (draft/processed), safe re-generation
+
+Known gaps (from spec review):
+
+- ❌ No authentication / authorization (anyone with URL has full access)
+- ❌ No audit trail / version tracking
+- ❌ Company is a string, not a first-class table
+- ❌ No government ID number fields (SSS/PhilHealth/Pag-IBIG/TIN) on employees
+- ❌ No deduction pending → resolved workflow
+- ❌ No installment-based cash advances
+- ❌ No attendance correction workflow
+- ❌ No live biometric (NGTECO) integration
+- ❌ No 13th month pay, leave, recruitment, performance modules
+
+---
+
+## Planned Features
+
+> Add features here as we decide on them. Each gets a checklist so we can track sub-tasks.
+
+### 1. Authentication & Roles
+**Status:** 📋 Planned · **Priority:** High
+
+- [ ] Add user authentication (login/logout)
+- [ ] Role-based access (admin / HR / viewer)
+- [ ] Protect all controllers with `before_action`
+
+### 2. Audit Trail / Version Tracking
+**Status:** 📋 Planned · **Priority:** Medium
+
+- [ ] Track who/what/when on payroll, deductions, employee records
+- [ ] Viewable history per record
+- [ ] (optional) rollback support
+
+### 3. Companies as First-Class Model
+**Status:** 💡 Needs scoping
+
+- [ ] `companies` table (name, payroll cutoff, bank account, HR contact)
+- [ ] Migrate employee `company` string → `company_id`
+- [ ] Update filters/reports to use association
+
+### 4. Government ID Fields on Employees
+**Status:** 💡 Needs scoping
+
+- [ ] Add `sss_number`, `philhealth_number`, `pagibig_number`, `tin`
+- [ ] Surface on employee form + payslips
+
+### 4b. Unify Deductions into Line Items (Option A)
+**Status:** 🚧 In progress · **Priority:** High · **Plan:** [DEDUCTIONS_MIGRATION.md](DEDUCTIONS_MIGRATION.md)
+
+- [x] Phase 1 — Expand: add `category`/`statutory_kind`/`label`/`position`, enums
+- [x] Phase 2 — Backfill historical column data into line items + reconciliation gate (`bin/rails deductions:backfill`)
+- [ ] Phase 3 — Switch write path (statutory by `statutory_kind`, simplify `calculate_final_amounts!`)
+- [ ] Phase 4 — Switch read path (views + Excel via scoped sums)
+- [ ] Phase 5 — Contract: drop hardcoded columns + dead helpers
+
+### 4c. Better Employee View (payroll history)
+**Status:** ✅ Done
+
+- [x] Employee show page lists all attached payrolls (period, gross, deductions, net, status, link)
+- [x] Lifetime net total + count badge
+
+### 5. Deduction Pending → Resolved Workflow
+**Status:** 📋 Planned (Phase 2)
+
+- [ ] Add status lifecycle to deductions
+- [ ] Pending deductions apply on payroll generation
+- [ ] Mark resolved after payroll
+
+### 6. Installment-Based Cash Advances
+**Status:** 💡 Needs scoping (Phase 2)
+
+- [ ] Track principal, term, per-period amount, remaining balance
+- [ ] Auto-apply installment each payroll period
+
+### 7. 13th Month Pay
+**Status:** 💡 Needs scoping
+
+- [ ] Compute from year-to-date earnings
+
+---
+
+## Backlog / Ideas
+
+- 💡 Attendance correction workflow (missed punches)
+- 💡 Live NGTECO biometric integration
+- 💡 Leave / vacation management
+- 💡 Recruitment & performance modules
+- 💡 Consolidated cross-company attendance reports
+
+---
+
+## Changelog
+
+Record notable changes here as they land (newest first).
+
+- **2026-06-07** — Deductions unification **Phase 2 (Backfill)** done: `bin/rails deductions:backfill` materialized hardcoded columns into categorized `PayrollDeduction` line items (78 statutory rows), tagged master deductions, idempotent + transactional with a reconciliation gate. All 26 payrolls reconcile.
+- **2026-06-07** — Added in-app Roadmap dashboard at `/roadmap` (data source: `config/roadmap.yml`).
+- **2026-06-07** — Deductions unification **Phase 1 (Expand)** done: `category`/`label`/`position` on payroll_deductions, `category_kind`/`statutory_kind` on deductions, enums via shared `DeductionCategories`. No behavior change.
+- **2026-06-07** — Employee show page now lists full payroll history (period, gross, deductions, net, status) with lifetime net total.
+- **2026-06-07** — Baseline established; deductions unification plan written ([DEDUCTIONS_MIGRATION.md](DEDUCTIONS_MIGRATION.md)).

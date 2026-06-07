@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_27_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_031742) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -35,11 +35,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_27_000002) do
     t.integer "amount_type"
     t.string "applies_to"
     t.string "category"
+    t.integer "category_kind", default: 5, null: false
     t.datetime "created_at", null: false
     t.string "deduction_type"
     t.integer "employee_group_id"
     t.string "name"
     t.text "notes"
+    t.integer "statutory_kind", default: 0, null: false
     t.datetime "updated_at", null: false
   end
 
@@ -107,12 +109,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_27_000002) do
 
   create_table "payroll_deductions", force: :cascade do |t|
     t.decimal "amount", precision: 12, scale: 2
+    t.integer "category"
     t.datetime "created_at", null: false
     t.bigint "deduction_id"
+    t.string "label"
     t.string "note"
     t.bigint "payroll_id", null: false
+    t.integer "position", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["deduction_id"], name: "index_payroll_deductions_on_deduction_id"
+    t.index ["payroll_id", "category"], name: "index_payroll_deductions_on_payroll_id_and_category"
     t.index ["payroll_id"], name: "index_payroll_deductions_on_payroll_id"
   end
 
