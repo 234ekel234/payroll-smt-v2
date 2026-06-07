@@ -20,6 +20,7 @@ require "rubyXL/convenience_methods"
 
 class ExcelSummaryGenerator
   DATA_START_ROW = 10
+  FOOTER_FONT_SIZE = 29
 
   # ---------------------------------------------------------------------------
   # Column index map (1-based)
@@ -590,6 +591,7 @@ class ExcelSummaryGenerator
       cell = sheet.sheet_data[r]&.[](c)
       next unless cell
       cell.style_index = footer_style
+      cell.change_font_size(FOOTER_FONT_SIZE)
     end
   end
 

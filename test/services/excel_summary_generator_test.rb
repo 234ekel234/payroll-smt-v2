@@ -52,6 +52,12 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
     range = sheet.cols.get_range(anchor_col0)
     assert_not_equal true, range&.hidden, "footer anchor column must stay visible"
     assert_match(/Approved/, sheet.sheet_data[prep_row][anchor_col0].value.to_s)
+
+    # Footer font size
+    assert_equal ExcelSummaryGenerator::FOOTER_FONT_SIZE,
+                 sheet.sheet_data[prep_row][1].font_size.to_i
+    assert_equal ExcelSummaryGenerator::FOOTER_FONT_SIZE,
+                 sheet.sheet_data[prep_row][anchor_col0].font_size.to_i
   end
 
   test "generated workbook re-parses as valid xlsx" do
