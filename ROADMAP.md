@@ -69,13 +69,13 @@ Known gaps (from spec review):
 - [ ] Surface on employee form + payslips
 
 ### 4b. Unify Deductions into Line Items (Option A)
-**Status:** 🚧 In progress · **Priority:** High · **Plan:** [DEDUCTIONS_MIGRATION.md](DEDUCTIONS_MIGRATION.md)
+**Status:** ✅ Done · **Priority:** High · **Plan:** [DEDUCTIONS_MIGRATION.md](DEDUCTIONS_MIGRATION.md)
 
 - [x] Phase 1 — Expand: add `category`/`statutory_kind`/`label`/`position`, enums
 - [x] Phase 2 — Backfill historical column data into line items + reconciliation gate (`bin/rails deductions:backfill`)
 - [x] Phase 3 — Switch write path (statutory by `statutory_kind`, simplify `calculate_final_amounts!`)
 - [x] Phase 4 — Switch read path (views + Excel via scoped sums)
-- [ ] Phase 5 — Contract: drop hardcoded columns + dead helpers
+- [x] Phase 5 — Contract: drop hardcoded columns + dead helpers
 
 ### 4c. Better Employee View (payroll history)
 **Status:** ✅ Done
@@ -117,6 +117,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — Deductions unification **Phase 5 (Contract)** done — **migration COMPLETE**. Dropped the 11 hardcoded deduction columns from `payrolls`; deductions now live entirely in `payroll_deductions` line items. Statutory + manual amounts write line items directly (`apply_statutory_deductions` / `apply_amount_fields`); controller splits amount fields out of `payroll_params`; removed `sync_column_deductions!`/`rebuild_deduction_line_items!` and the obsolete `deductions:backfill` task. Adding a new deduction type now needs **no migration**. Suite green (85 runs, 0 failures).
 - **2026-06-07** — Fixed 5 failing `PayrollGeneratorAbsentHolidayTest` cases: the test helper called `absent_holiday_pay` with the old 2-arg signature; updated it to pass `period_dates` + `qualifying_dates` (lookback) matching the refactored method. **Test suite now fully green (0 failures, 0 errors).**
 - **2026-06-07** — Fixed Excel **payroll summary export** crash (`NoMethodError: change_border`). Root cause: rubyXL 3.4.x ships `change_contents`/`change_border` as convenience methods not loaded by `require "rubyXL"`; added `require "rubyXL/convenience_methods"`. This also restores `change_contents(nil)` template-cell clearing that was silently failing under `rescue nil`.
 - **2026-06-07** — Deductions unification **Phase 4 (Switch read path)** done: payslips (`show`, `_payslip`, `_mini_slip`) now render deductions dynamically from line items; legacy column getters (`sss_amount`, `cash_advance`, …) and `total_statutory` now read line items via `deduction_amount`/`deductions_in`; Excel "Other Deductions" uses `deductions_in(:standard)`. Fixed a display double-count latent after Phase 3 (the `note == 'Statutory'` filters had become no-ops). Updated `payroll_test` total_statutory test to the new architecture. (Pre-existing unrelated: `ExcelSummaryGenerator#clear_borders_below_total` RubyXL nil-cell error.)

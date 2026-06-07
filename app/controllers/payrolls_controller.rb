@@ -46,6 +46,7 @@ class PayrollsController < ApplicationController
   def create
     @payroll = Payroll.new(payroll_params)
     if @payroll.save
+      @payroll.apply_amount_fields(amount_field_params)
       @payroll.calculate_final_amounts!
       redirect_to @payroll, notice: "Payroll created successfully."
     else
@@ -140,6 +141,7 @@ class PayrollsController < ApplicationController
 
   def update
     if @payroll.update(payroll_params)
+      @payroll.apply_amount_fields(amount_field_params)
       @payroll.calculate_final_amounts!
       redirect_to @payroll, notice: "Payroll updated successfully."
     else
@@ -196,10 +198,19 @@ class PayrollsController < ApplicationController
       :employee_id, :start_date, :end_date, :daily_rate, :days_worked,
       :allowance, :basic_pay, :overtime_pay, :rest_day_pay, :holiday_pay,
       :night_diff_pay, :gross_pay, :total_deductions, :net_pay, :status,
-      :sss_amount, :phic_amount, :hdmf_amount, :sss_loan, :hdmf_loan,
-      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :late_ut_amount, :overpayment,
-      :deduction_ids => [], 
+      :deduction_ids => [],
       :payroll_deductions_attributes => [:id, :note, :amount, :_destroy]
     )
+  end
+
+  # Deduction amount fields from the form. Phase 5: these are no longer columns;
+  # they are persisted as line items via Payroll#apply_amount_fields.
+  def amount_field_params
+    return {} unless params[:payroll]
+
+    params[:payroll].permit(
+      :sss_amount, :phic_amount, :hdmf_amount, :sss_loan, :hdmf_loan,
+      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :overpayment
+    ).to_h
   end
 end

@@ -36,9 +36,8 @@ class Payroll < ApplicationRecord
     deductions_in(:statutory)
   end
 
-  # Legacy column accessors, now read from line items so the columns can be
-  # dropped in Phase 5. Writes still target the columns; sync_column_deductions!
-  # mirrors them back into line items, so reads and writes stay consistent.
+  # Phase 5: the hardcoded columns are gone. These read from line items by label;
+  # writes happen via apply_amount_fields / apply_statutory_deductions.
   def sss_amount;          deduction_amount("SSS");          end
   def phic_amount;         deduction_amount("PHIC");         end
   def hdmf_amount;         deduction_amount("HDMF");         end
@@ -69,19 +68,32 @@ class Payroll < ApplicationRecord
     end
   end
 
-  # Materializes the hardcoded columns into line items and tags any ad-hoc rows,
-  # WITHOUT recomputing the stored total. Exposed so the backfill task can reuse
-  # the exact same logic and still reconcile against the previous stored total.
-  def rebuild_deduction_line_items!
-    sync_column_deductions!
-    tag_untagged_as_standard!
+  # Persists the form's amount fields (sss_amount, cash_advance, …) as line items.
+  # Accepts a hash keyed by the legacy column name (string or symbol). Idempotent:
+  # all amount-field categories are rebuilt from the supplied values each call.
+  # Ad-hoc nested rows (category :standard) are left untouched.
+  #
+  # This is the *edit* path (manual entry/override). The *generation* path sets
+  # statutory amounts via apply_statutory_deductions instead; the two never run
+  # together, so statutory is never double-written.
+  def apply_amount_fields(fields)
+    fields = fields.to_h.transform_keys(&:to_s)
+
+    payroll_deductions.where(category: DeductionCategories::COLUMN_BACKED_CATEGORIES).delete_all
+
+    DeductionCategories::COLUMN_MAP.each do |column, meta|
+      next unless fields.key?(column.to_s)
+
+      amount = fields[column.to_s].to_f
+      next if amount.zero?
+
+      build_deduction_line_item(meta[:label], meta[:category], amount, statutory_kind: meta[:statutory_kind])
+    end
   end
 
-  # Phase 3: line items are the single source of truth for the total. The legacy
-  # columns are still written (in parallel) and mirrored into line items by
-  # rebuild_deduction_line_items!, so SUM(line items) == total by construction.
+  # Sum of all line items is the single source of truth for the total.
   def calculate_final_amounts!
-    rebuild_deduction_line_items!
+    tag_untagged_as_standard!
 
     total = payroll_deductions.reload.sum(:amount).round(2)
 
@@ -93,25 +105,17 @@ class Payroll < ApplicationRecord
 
   private
 
-  # Idempotently rebuild the column-backed line items from the hardcoded columns.
-  def sync_column_deductions!
-    payroll_deductions.where(category: DeductionCategories::COLUMN_BACKED_CATEGORIES).delete_all
-
-    pos = 100
-    DeductionCategories::COLUMN_MAP.each do |column, meta|
-      amount = self[column].to_f
-      next if amount.zero?
-
-      master = meta[:statutory_kind] ? Deduction.where(statutory_kind: meta[:statutory_kind]).first : nil
-      payroll_deductions.create!(
-        deduction: master,
-        amount: amount,
-        category: meta[:category],
-        label: meta[:label],
-        note: meta[:label],
-        position: (pos += 1)
-      )
-    end
+  # Creates one categorized line item, linking the statutory master when relevant.
+  def build_deduction_line_item(label, category, amount, statutory_kind: nil)
+    master = statutory_kind ? Deduction.where(statutory_kind: statutory_kind).first : nil
+    payroll_deductions.create!(
+      deduction: master,
+      amount: amount.to_f,
+      category: category,
+      label: label,
+      note: label,
+      position: DeductionCategories::LABEL_POSITIONS.fetch(label, 100)
+    )
   end
 
   # Ad-hoc rows added via the form's nested attributes arrive without a category.
@@ -141,9 +145,8 @@ class Payroll < ApplicationRecord
     end
   end
 
-  # Computes statutory contributions and writes the legacy columns. The matching
-  # line items are materialized from those columns by sync_column_deductions!
-  # (looked up by statutory_kind, not by name).
+  # Computes statutory contributions and writes them directly as line items
+  # (the statutory master is linked by statutory_kind).
   def apply_statutory_deductions(sss, ph, pi)
     results = PayrollCalculator.calculate_all(
       self.employee,
@@ -153,10 +156,16 @@ class Payroll < ApplicationRecord
       apply_pi:  pi
     )
 
-    update_columns(
-      sss_amount:  sss ? results[:sss_ee] : 0,
-      phic_amount: ph  ? results[:philhealth_ee] : 0,
-      hdmf_amount: pi  ? results[:pagibig_ee] : 0
-    )
+    payroll_deductions.where(category: :statutory).delete_all
+
+    {
+      sss:  [sss, results[:sss_ee],        "SSS"],
+      phic: [ph,  results[:philhealth_ee], "PHIC"],
+      hdmf: [pi,  results[:pagibig_ee],    "HDMF"]
+    }.each do |kind, (apply, amount, label)|
+      next unless apply && amount.to_f > 0
+
+      build_deduction_line_item(label, :statutory, amount, statutory_kind: kind)
+    end
   end
 end

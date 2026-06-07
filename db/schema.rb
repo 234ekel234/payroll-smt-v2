@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_031742) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_035821) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -126,29 +126,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_031742) do
     t.decimal "absent_holiday_pay", precision: 10, scale: 2, default: "0.0"
     t.decimal "allowance"
     t.decimal "basic_pay"
-    t.decimal "cash_advance"
     t.datetime "created_at", null: false
     t.decimal "daily_rate"
     t.integer "days_worked"
     t.bigint "employee_id", null: false
     t.date "end_date"
-    t.decimal "groceries_deduction"
     t.decimal "gross_pay", precision: 12, scale: 2
-    t.decimal "hdmf_amount"
-    t.decimal "hdmf_loan"
     t.decimal "holiday_pay"
-    t.decimal "late_ut_amount"
-    t.decimal "materials_deduction"
     t.decimal "net_pay", precision: 12, scale: 2
     t.decimal "night_diff_pay"
-    t.decimal "overpayment", precision: 12, scale: 2, default: "0.0"
     t.decimal "overtime_pay"
-    t.decimal "phic_amount"
     t.datetime "processed_at"
     t.decimal "rest_day_pay"
-    t.decimal "rice_deduction"
-    t.decimal "sss_amount"
-    t.decimal "sss_loan"
     t.date "start_date"
     t.string "status"
     t.decimal "total_deductions", precision: 12, scale: 2

@@ -1,11 +1,10 @@
-# Deductions unification — Phase 2 backfill (see DEDUCTIONS_MIGRATION.md).
+# Deductions unification tasks (see DEDUCTIONS_MIGRATION.md).
 #
 #   bin/rails deductions:tag_masters   # tag master Deductions with category_kind/statutory_kind
-#   bin/rails deductions:backfill      # materialize hardcoded columns as PayrollDeduction line items
 #   bin/rails deductions:reconcile     # verify SUM(line items) == total_deductions for every payroll
 #
-# backfill is idempotent and runs inside a transaction with the reconciliation
-# gate at the end — any mismatch rolls the whole thing back.
+# NOTE: the one-time `backfill` task was removed in Phase 5 once the hardcoded
+# columns were dropped — line items are now the only source of deduction data.
 
 namespace :deductions do
   desc "Tag master Deductions with category_kind and statutory_kind"
@@ -30,40 +29,6 @@ namespace :deductions do
       puts "  tagged ##{d.id} #{d.name.inspect} -> #{rule[:kind]}/#{rule[:stat]}"
     end
     puts "tag_masters done."
-  end
-
-  desc "Backfill hardcoded payroll columns into PayrollDeduction line items (idempotent)"
-  task backfill: :environment do
-    Rake::Task["deductions:tag_masters"].invoke
-
-    ActiveRecord::Base.transaction do
-      Payroll.find_each do |p|
-        # Remove legacy display-only "Statutory" duplicates from before Phase 1.
-        p.payroll_deductions.where(note: "Statutory", category: nil).delete_all
-        # Materialize columns into line items via the canonical model logic.
-        # NOTE: this intentionally does NOT touch total_deductions, so the gate
-        # below can still compare the new line-item sum against the prior total.
-        p.rebuild_deduction_line_items!
-      end
-
-      puts "Rebuilt line items for #{Payroll.count} payrolls."
-
-      # --- Reconciliation gate ---
-      mismatches = reconcile_payrolls
-      if mismatches.any?
-        mismatches.first(20).each do |m|
-          puts "  MISMATCH ##{m[:id]}: line_items=#{m[:recomputed]} stored=#{m[:stored]} diff=#{m[:diff]}"
-        end
-        raise ActiveRecord::Rollback, "Reconciliation failed for #{mismatches.size} payroll(s) — rolled back."
-      end
-
-      puts "Reconciliation passed for all #{Payroll.count} payrolls. ✅"
-    end
-
-    # raise(ActiveRecord::Rollback) is swallowed by the transaction; re-check to set exit status.
-    if reconcile_payrolls.any?
-      abort "Backfill ROLLED BACK due to reconciliation mismatch. No changes were committed."
-    end
   end
 
   desc "Verify SUM(line items) == total_deductions for every payroll"
