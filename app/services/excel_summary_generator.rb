@@ -12,6 +12,12 @@
 #     filename: "payroll_summary_#{Date.today}.xlsx",
 #     type:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
+# rubyXL 3.4.x ships change_contents / change_border / change_fill as separate
+# "convenience methods" that the base `require "rubyXL"` does NOT load. Without
+# this require, change_contents(nil) silently no-ops and change_border raises
+# NoMethodError (crashing the export). Load them explicitly.
+require "rubyXL/convenience_methods"
+
 class ExcelSummaryGenerator
   DATA_START_ROW = 10
 
