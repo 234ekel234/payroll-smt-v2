@@ -21,6 +21,7 @@ Rails.application.routes.draw do
     end
   end
   get 'attendance_report', to: 'reports#attendance'
+  get 'thirteenth_month_report', to: 'reports#thirteenth_month'
   get 'roadmap', to: 'roadmap#show'
   get 'audit_log', to: 'audit_logs#index'
   resources :daily_time_records do

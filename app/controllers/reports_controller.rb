@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
     @end_date = Date.parse(params[:end_date].presence || Date.today.end_of_month.to_s)
 
     employees = Employee.all
-    
+
     if params[:employee_name].present?
       employees = employees.where("name ILIKE ?", "%#{params[:employee_name]}%")
     end
@@ -16,10 +16,10 @@ class ReportsController < ApplicationController
     @report_data = employees.includes(:daily_time_records).map do |employee|
       # 1. Get existing records in range
       records = employee.daily_time_records.where(date: @start_date..@end_date)
-      
+
       # 2. Calculate Actual Absences
       # Get all dates in range that match the employee's work_days
-      expected_work_dates = (@start_date..@end_date).select do |date| 
+      expected_work_dates = (@start_date..@end_date).select do |date|
         employee.work_days.include?(date.strftime("%A"))
       end
 
@@ -49,5 +49,20 @@ class ReportsController < ApplicationController
     if params[:late_filter].present?
       @report_data.select! { |d| d[:late_count] >= params[:late_filter].to_i }
     end
+  end
+
+  def thirteenth_month
+    @year = (params[:year].presence || Date.today.year).to_i
+    @companies = Employee.distinct.pluck(:company).compact.sort
+
+    employees = Employee.all
+    employees = employees.where(company: params[:company]) if params[:company].present?
+
+    @rows = employees.order(:name).map do |employee|
+      result = ThirteenthMonthCalculator.for(employee, @year)
+      { employee: employee, ytd_basic: result[:ytd_basic], thirteenth_month: result[:thirteenth_month] }
+    end
+    # Only show employees with earnings in the year.
+    @rows.reject! { |r| r[:ytd_basic].zero? } if params[:hide_zero] == "1"
   end
 end

@@ -1,0 +1,63 @@
+<% content_for :title, "13th Month Pay" %>
+
+<div class="container mt-4">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom flex-wrap gap-2">
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-gift me-1"></i> 13th Month Pay — <%= @year %></h5>
+
+      <%= form_with url: thirteenth_month_report_path, method: :get, class: "d-flex gap-2 align-items-center" do |f| %>
+        <%= f.number_field :year, value: @year, class: "form-control form-control-sm", style: "width: 110px;" %>
+        <%= f.select :company, @companies, { include_blank: "All Companies", selected: params[:company] }, { class: "form-select form-select-sm" } %>
+        <div class="form-check form-check-inline mb-0">
+          <%= f.check_box :hide_zero, { checked: params[:hide_zero] == "1", class: "form-check-input" }, "1", "0" %>
+          <label class="form-check-label small">Hide zero</label>
+        </div>
+        <%= f.submit "View", class: "btn btn-sm btn-dark" %>
+      <% end %>
+    </div>
+
+    <div class="card-body p-0">
+      <div class="alert alert-info rounded-0 mb-0 small">
+        <i class="bi bi-info-circle me-1"></i>
+        Computed as <strong>total basic salary earned in <%= @year %> ÷ 12</strong> (Philippine standard).
+        Basic pay excludes allowances, overtime, holiday/rest premiums, and night differential.
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Employee</th>
+              <th>Company</th>
+              <th class="text-end">YTD Basic Pay</th>
+              <th class="text-end">13th Month Pay</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if @rows.any? %>
+              <% @rows.each do |row| %>
+                <tr>
+                  <td class="fw-semibold"><%= link_to row[:employee].name, employee_path(row[:employee]), class: "text-decoration-none" %></td>
+                  <td><span class="badge bg-light text-dark border"><%= row[:employee].company %></span></td>
+                  <td class="text-end"><%= number_to_currency(row[:ytd_basic], unit: "₱") %></td>
+                  <td class="text-end fw-bold text-success"><%= number_to_currency(row[:thirteenth_month], unit: "₱") %></td>
+                </tr>
+              <% end %>
+            <% else %>
+              <tr><td colspan="4" class="text-center text-muted py-5">No employees to show.</td></tr>
+            <% end %>
+          </tbody>
+          <% if @rows.any? %>
+            <tfoot class="table-light">
+              <tr class="fw-bold">
+                <td colspan="2">Total (<%= @rows.size %> employees)</td>
+                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:ytd_basic] }, unit: "₱") %></td>
+                <td class="text-end text-success"><%= number_to_currency(@rows.sum { |r| r[:thirteenth_month] }, unit: "₱") %></td>
+              </tr>
+            </tfoot>
+          <% end %>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

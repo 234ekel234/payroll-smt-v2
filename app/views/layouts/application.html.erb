@@ -46,8 +46,12 @@
               <%= link_to "Payroll", payrolls_path, class: "nav-link" %>
             </li>
 
-            <li class="nav-item">
-              <%= link_to "Attendance Report", attendance_report_path, class: "nav-link" %>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Reports</a>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><%= link_to "Attendance Report", attendance_report_path, class: "dropdown-item" %></li>
+                <li><%= link_to "13th Month Pay", thirteenth_month_report_path, class: "dropdown-item" %></li>
+              </ul>
             </li>
 
             <li class="nav-item">

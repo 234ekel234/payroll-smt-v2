@@ -88,9 +88,10 @@ features:
       - { text: "Manage from employee profile", done: true }
 
   - name: "13th month pay"
-    status: idea
+    status: done
     priority: low
-    progress: 0
-    description: "Compute 13th month pay from year-to-date earnings."
+    progress: 100
+    description: "ThirteenthMonthCalculator (YTD basic / 12) + report with year/company filters and totals."
     tasks:
-      - { text: "YTD earnings computation", done: false }
+      - { text: "YTD earnings computation", done: true }
+      - { text: "Report with filters + totals", done: true }
