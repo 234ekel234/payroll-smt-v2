@@ -5,14 +5,18 @@ class PayrollGeneratorAbsentHolidayTest < ActiveSupport::TestCase
     @employee = employees(:one)  # basic_rate: 650, Mon–Fri
   end
 
-  # Helper — run just the absent holiday pay calculation (extracted logic)
+  # Helper — run just the absent holiday pay calculation (extracted logic).
+  # Mirrors PayrollGenerator: period_dates are DTRs within the period, while
+  # qualifying_dates also include lookback DTRs (here, the full provided set).
   def absent_pay(start_date, end_date, dtr_dates)
     generator = PayrollGenerator.new(
       start_date: start_date,
       end_date:   end_date,
       employees:  @employee
     )
-    generator.send(:absent_holiday_pay, @employee, dtr_dates.to_set)
+    all_dates    = dtr_dates.to_set
+    period_dates = all_dates.select { |d| (start_date..end_date).cover?(d) }.to_set
+    generator.send(:absent_holiday_pay, @employee, period_dates, all_dates)
   end
 
   test "no pay when employee was present on the holiday" do
