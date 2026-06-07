@@ -1,20 +1,69 @@
 <% content_for :title, "Dashboard" %>
 
 <div class="container mt-4">
-  <%= page_header "Dashboard", subtitle: "Overview for #{@year} — Welcome back, #{Current.user&.name.presence || 'there'}.", icon: "speedometer2" do %>
-    <%= form_with url: root_path, method: :get, class: "d-flex align-items-center gap-2" do |f| %>
-      <label class="small text-muted mb-0">Year</label>
-      <%= f.number_field :year, value: @year, class: "form-control form-control-sm", style: "width: 100px;" %>
-      <%= f.submit "Go", class: "btn btn-sm btn-dark" %>
-    <% end %>
-  <% end %>
+  <%= page_header "Dashboard", subtitle: "Welcome back, #{Current.user&.name.presence || 'there'}.", icon: "speedometer2" %>
+
+  <%# ---------- Filter bar ---------- %>
+  <div class="card mb-4">
+    <div class="card-body">
+      <%= form_with url: root_path, method: :get, class: "row g-2 align-items-end" do |f| %>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Company</label>
+          <%= f.select :company, @companies, { include_blank: "All Companies", selected: @company },
+                { class: "form-select form-select-sm" } %>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">From</label>
+          <%= f.date_field :start_date, value: @start_date, class: "form-control form-control-sm" %>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">To</label>
+          <%= f.date_field :end_date, value: @end_date, class: "form-control form-control-sm" %>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <%= f.select :status, [ ["All", ""], ["Draft", "draft"], ["Processed", "processed"] ],
+                { selected: @status }, { class: "form-select form-select-sm" } %>
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+          <%= f.submit "Apply", class: "btn btn-sm btn-dark flex-grow-1" %>
+          <%= link_to "Reset", root_path, class: "btn btn-sm btn-outline-secondary" %>
+        </div>
+      <% end %>
+
+      <%# Quick presets %>
+      <div class="mt-2 d-flex flex-wrap gap-1 align-items-center">
+        <span class="small text-muted me-1">Quick range:</span>
+        <% today = Date.current %>
+        <% presets = {
+             "This month" => [today.beginning_of_month, today.end_of_month],
+             "Last month" => [(today << 1).beginning_of_month, (today << 1).end_of_month],
+             "This year"  => [today.beginning_of_year, today.end_of_year],
+             "Last year"  => [(today << 12).beginning_of_year, (today << 12).end_of_year],
+             "All time"   => [Date.new(2000, 1, 1), today.end_of_year]
+           } %>
+        <% presets.each do |label, (s, e)| %>
+          <% active = (@start_date == s && @end_date == e) %>
+          <%= link_to label, root_path(start_date: s, end_date: e, company: @company, status: @status),
+                class: "btn btn-sm #{active ? 'btn-primary' : 'btn-outline-primary'} py-0 px-2" %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <div class="text-muted small mb-3">
+    <i class="bi bi-funnel me-1"></i>Showing
+    <strong><%= @company || "all companies" %></strong>
+    · <%= @range_label %>
+    <%= "· #{@status.titleize} only" if @status %>
+  </div>
 
   <%# ---------- KPI tiles ---------- %>
   <div class="row g-3 mb-4">
     <div class="col-6 col-lg-2"><%= stat_tile "Active Staff", @active_employees, icon: "people-fill" %></div>
     <div class="col-6 col-lg-2"><%= stat_tile "Companies", @company_count, icon: "buildings", accent: "#f59e0b" %></div>
-    <div class="col-6 col-lg-2"><%= stat_tile "Payslips (#{@year})", @payslip_count, icon: "receipt", accent: "#4f46e5" %></div>
-    <div class="col-6 col-lg-2"><%= stat_tile "Net Pay (#{@year})", number_to_currency(@net_total, unit: "₱", precision: 0), icon: "wallet-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Payslips", @payslip_count, icon: "receipt", accent: "#4f46e5" %></div>
+    <div class="col-6 col-lg-2"><%= stat_tile "Net Pay", number_to_currency(@net_total, unit: "₱", precision: 0), icon: "wallet-fill", accent: "#10b981" %></div>
     <div class="col-6 col-lg-2"><%= stat_tile "Pending Deductions", @pending_count, icon: "hourglass-split", accent: "#ef4444" %></div>
     <div class="col-6 col-lg-2"><%= stat_tile "Advances Outstanding", number_to_currency(@advance_balance, unit: "₱", precision: 0), icon: "cash-coin", accent: "#0ea5e9" %></div>
   </div>
@@ -33,7 +82,7 @@
   <%# ---------- Per-company breakdown ---------- %>
   <div class="card mb-4">
     <div class="card-header py-3 d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-pie-chart me-1 text-primary"></i> Company Breakdown — <%= @year %></span>
+      <span><i class="bi bi-pie-chart me-1 text-primary"></i> Company Breakdown</span>
       <span class="small text-muted"><%= @company_rows.size %> companies</span>
     </div>
     <div class="card-body p-0">
@@ -83,7 +132,7 @@
   <%# ---------- Deductions breakdown ---------- %>
   <div class="card mb-4">
     <div class="card-header py-3 d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-dash-circle me-1 text-primary"></i> Deductions Breakdown — <%= @year %></span>
+      <span><i class="bi bi-dash-circle me-1 text-primary"></i> Deductions Breakdown</span>
       <span class="small text-muted">Total: <strong class="text-danger"><%= number_to_currency(@deduction_total, unit: "₱") %></strong></span>
     </div>
     <div class="card-body">
@@ -129,7 +178,7 @@
           </div>
         </div>
       <% else %>
-        <%= empty_state "No deductions recorded for #{@year}.", icon: "dash-circle" %>
+        <%= empty_state "No deductions recorded for this filter.", icon: "dash-circle" %>
       <% end %>
     </div>
   </div>

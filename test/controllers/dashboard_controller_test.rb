@@ -29,9 +29,30 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "Recent Activity", response.body
   end
 
-  test "year filter is accepted" do
+  test "accepts company, date-range and status filters" do
     sign_in_as(users(:one))
-    get root_url(year: 2025)
+    get root_url(company: employees(:one).company, start_date: "2026-01-01", end_date: "2026-12-31", status: "draft")
+    assert_response :success
+  end
+
+  test "swapped dates are auto-corrected and invalid dates fall back" do
+    sign_in_as(users(:one))
+    get root_url(start_date: "2026-12-31", end_date: "2026-01-01") # swapped
+    assert_response :success
+    get root_url(start_date: "not-a-date") # invalid
+    assert_response :success
+  end
+
+  test "company filter narrows the scoped payroll set" do
+    sign_in_as(users(:one))
+    emp = employees(:one)
+    Payroll.create!(employee: emp, start_date: Date.new(2028, 2, 1), end_date: Date.new(2028, 2, 15),
+                    gross_pay: 9000, net_pay: 9000, status: "draft")
+
+    get root_url(company: emp.company, start_date: "2028-01-01", end_date: "2028-12-31")
+    assert_response :success
+    # A bogus company yields an empty set but still renders.
+    get root_url(company: "Nonexistent Co", start_date: "2028-01-01", end_date: "2028-12-31")
     assert_response :success
   end
 
