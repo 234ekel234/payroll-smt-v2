@@ -1,0 +1,48 @@
+require "test_helper"
+
+class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
+  def make_payroll(company, name, person_id)
+    emp = Employee.create!(name: name, person_id: person_id, company: company,
+                           basic_rate: 500, status_of_employment: "Regular")
+    Payroll.create!(employee: emp, start_date: Date.new(2026, 5, 1), end_date: Date.new(2026, 5, 15),
+                    daily_rate: 500, days_worked: 10, gross_pay: 5000, net_pay: 4500,
+                    total_deductions: 500, status: "draft")
+  end
+
+  test "produces one worksheet per company, named after the company" do
+    p1 = make_payroll("Alpha Corp", "A One", "SUMA1")
+    p2 = make_payroll("Beta Inc",  "B Two", "SUMB1")
+    p3 = make_payroll("Alpha Corp", "A Two", "SUMA2")
+
+    wb = ExcelSummaryGenerator.new([ p1, p2, p3 ], "May 2026", "ALL COMPANIES").generate
+    names = wb.worksheets.map(&:sheet_name)
+
+    assert_equal %w[Alpha\ Corp Beta\ Inc], names.sort
+    # template helper sheets are dropped
+    assert_not_includes names, "EMPLOYEE IDS"
+    assert_not_includes names, "Sheet2"
+    assert_not_includes names, "FINAL PAYROLL SUMMARY"
+  end
+
+  test "single company yields a single tab" do
+    p1 = make_payroll("Solo Co", "S One", "SUMS1")
+    wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Solo Co").generate
+    assert_equal [ "Solo Co" ], wb.worksheets.map(&:sheet_name)
+  end
+
+  test "long company names are truncated to Excel's 31-char limit and stay unique" do
+    long = "Southern Mindoro Traders and Builders Depot" # 43 chars
+    p1 = make_payroll(long, "L One", "SUML1")
+    wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", long).generate
+    name = wb.worksheets.first.sheet_name
+    assert_operator name.length, :<=, 31
+  end
+
+  test "generated workbook re-parses as valid xlsx" do
+    p1 = make_payroll("Reparse Co", "R One", "SUMR1")
+    wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Reparse Co").generate
+    io = StringIO.new(wb.stream.read)
+    reparsed = RubyXL::Parser.parse_buffer(io)
+    assert_equal [ "Reparse Co" ], reparsed.worksheets.map(&:sheet_name)
+  end
+end

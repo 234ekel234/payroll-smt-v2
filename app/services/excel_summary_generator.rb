@@ -200,16 +200,85 @@ class ExcelSummaryGenerator
     workbook = RubyXL::Parser.parse(@template_path.to_s)
     workbook.calc_pr.full_calc_on_load = false  # not using formulas
 
-    sheet = workbook[0]  # FINAL PAYROLL SUMMARY
+    template_sheet = workbook[0]  # FINAL PAYROLL SUMMARY (styled template)
+    # The template carries helper sheets ("Sheet2", "EMPLOYEE IDS") used only by
+    # its formulas. We render values directly, so drop them for a clean output
+    # of one tab per company.
+    extra_sheets = workbook.worksheets[1..] || []
 
-    write_header(sheet)
-    write_employees(sheet)
-    hide_inactive_columns(sheet)
+    groups = grouped_payrolls
 
+    if groups.empty?
+      fill_sheet(template_sheet, [], @company_name)
+      template_sheet.sheet_name = sheet_name_for(@company_name, Set.new)
+    else
+      # Build the sheet plan first: the first company reuses the template sheet,
+      # every additional company gets a deep clone of the *pristine* template
+      # (cloned before any sheet is written so each starts from clean styling).
+      plan = groups.each_with_index.map do |(company, pays), i|
+        sheet = i.zero? ? template_sheet : clone_sheet(workbook, template_sheet)
+        [ sheet, company, pays ]
+      end
+
+      used = Set.new
+      plan.each do |sheet, company, pays|
+        fill_sheet(sheet, pays, company)
+        sheet.sheet_name = sheet_name_for(company, used)
+      end
+    end
+
+    extra_sheets.each { |ws| workbook.worksheets.delete(ws) }
     workbook
   end
 
   private
+
+  # Groups the payrolls by employee company, preserving the incoming order
+  # (controller already sorts by employee name). Companies are tab-sorted.
+  def grouped_payrolls
+    @payrolls.group_by { |p| p.employee&.company.presence || "Unassigned" }
+             .sort_by { |company, _| company.to_s.downcase }
+  end
+
+  # Fills one worksheet with a company's payrolls. Per-sheet state (styles,
+  # active columns) is recomputed inside write_employees, so sequential fills
+  # don't interfere.
+  def fill_sheet(sheet, payrolls, company_name)
+    @payrolls     = payrolls
+    @company_name = company_name.presence || "ALL COMPANIES"
+    write_header(sheet)
+    write_employees(sheet)
+    hide_inactive_columns(sheet)
+  end
+
+  # Deep-copies the template worksheet into the same workbook so style indexes
+  # (which reference the shared workbook stylesheet) stay valid. The workbook
+  # backref is detached during the Marshal round-trip to avoid serializing the
+  # entire workbook, then restored.
+  def clone_sheet(workbook, template)
+    original_wb = template.workbook
+    template.workbook = nil
+    copy = Marshal.load(Marshal.dump(template))
+    template.workbook = original_wb
+    copy.workbook = workbook
+    workbook.worksheets << copy
+    copy
+  end
+
+  # Excel sheet-name rules: max 31 chars, no : \ / ? * [ ], must be unique.
+  def sheet_name_for(name, used)
+    clean = name.to_s.gsub(/[:\\\/?*\[\]]/, " ").strip
+    clean = "Sheet" if clean.empty?
+    clean = clean[0, 31]
+    base = clean
+    n = 1
+    while used.include?(clean.downcase)
+      suffix = " (#{n += 1})"
+      clean = "#{base[0, 31 - suffix.length]}#{suffix}"
+    end
+    used << clean.downcase
+    clean
+  end
 
   def write_header(sheet)
     sheet.add_cell(1, 3, @company_name.upcase)
