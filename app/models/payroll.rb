@@ -68,8 +68,26 @@ class Payroll < ApplicationRecord
       # 3. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
       apply_statutory_deductions(sss, ph, pi)
 
-      # 4. Final Tally & Save
+      # 4. Apply this employee's pending one-off deductions, marking them resolved
+      apply_pending_deductions
+
+      # 5. Final Tally & Save
       calculate_final_amounts!
+    end
+  end
+
+  # Applies the employee's pending one-off deductions to this payroll as line
+  # items and marks them `applied`. Idempotent across re-generation: ones already
+  # applied to THIS payroll are re-created (destroy_all wiped them) and re-marked.
+  def apply_pending_deductions
+    PendingDeduction.for_payroll_application(self).where(employee_id: employee_id).find_each do |pd|
+      payroll_deductions.create!(
+        amount: pd.amount,
+        category: :standard,
+        label: pd.description,
+        note: "Pending Deduction"
+      )
+      pd.update!(status: :applied, payroll: self)
     end
   end
 

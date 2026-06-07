@@ -68,13 +68,14 @@ features:
       - { text: "Surface on form + payslips", done: true }
 
   - name: "Deduction pending -> resolved workflow"
-    status: planned
+    status: done
     priority: medium
-    progress: 0
-    description: "Phase 2 deduction lifecycle: pending on entry, applied on payroll, resolved after."
+    progress: 100
+    description: "PendingDeduction lifecycle (pending -> applied -> cancelled); auto-applies on payroll generation; managed from employee profile."
     tasks:
-      - { text: "Status lifecycle on deductions", done: false }
-      - { text: "Auto-apply pending on generation", done: false }
+      - { text: "Status lifecycle (pending/applied/cancelled)", done: true }
+      - { text: "Auto-apply pending on generation (idempotent)", done: true }
+      - { text: "Manage from employee profile", done: true }
 
   - name: "Installment-based cash advances"
     status: idea

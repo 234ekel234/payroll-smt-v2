@@ -28,6 +28,7 @@ class EmployeesController < ApplicationController
   # GET /employees/1
   def show
     @payrolls = @employee.payrolls.order(start_date: :desc, created_at: :desc)
+    @pending_deductions = @employee.pending_deductions.order(created_at: :desc)
   end
 
   # GET /employees/new

@@ -87,11 +87,11 @@ Known gaps (from spec review):
 - [x] Lifetime net total + count badge
 
 ### 5. Deduction Pending → Resolved Workflow
-**Status:** 📋 Planned (Phase 2)
+**Status:** ✅ Done
 
-- [ ] Add status lifecycle to deductions
-- [ ] Pending deductions apply on payroll generation
-- [ ] Mark resolved after payroll
+- [x] `PendingDeduction` model (employee one-off: penalty/loan/cash advance) with status lifecycle (pending → applied → cancelled)
+- [x] Pending deductions auto-apply as line items on payroll generation and are marked `applied` (idempotent on re-generation)
+- [x] Managed from the employee profile (add / cancel / remove); applied ones link to their payroll
 
 ### 6. Installment-Based Cash Advances
 **Status:** 💡 Needs scoping (Phase 2)
@@ -120,6 +120,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-06-07** — **Deduction pending → resolved workflow**. New `PendingDeduction` model (per-employee one-off: penalty/loan/cash advance) with status pending → applied → cancelled. Auto-applies as a payroll line item during generation and is marked `applied` (idempotent across re-generation; cancelled ones skipped). Managed from the employee profile (add/cancel/remove; applied ones link to their payroll). Audited via PaperTrail. 8 tests; suite 132 runs, 0 failures.
 - **2026-06-07** — **Companies as first-class (pragmatic)**. New `companies` table (payroll_cutoff, bank_name, hr_contact, notes, active) with admin-only CRUD + audit trail, linked by name. Seeded from existing employee company names; employee form gains a company datalist; `Employee#company_record` lookup. Deferred the `company` string → `company_id` FK migration (the string keys the Excel payslip template + logo and is used in filters app-wide — high risk, low payoff). Tests added; suite 124 runs, 0 failures.
 - **2026-06-07** — **Government ID fields** on employees (`sss_number`, `philhealth_number`, `pagibig_number`, `tin`). Added to the employee form (new "Government IDs" section), the profile show page, and the payslip (SSS/TIN shown when present). Optional free-text fields. Test added; suite green.
 - **2026-06-07** — **Audit trail / version tracking** done (PaperTrail). `has_paper_trail` on Employee, Payroll, Deduction, DailyTimeRecord; `whodunnit` set from `Current.user` in ApplicationController. Admin-only `/audit_log` (who/what/when + field-level diff, filterable by record type & event) and a per-record "Change History" panel on show pages. Fixed a Psych 4 `safe_load` gotcha by permitting Time/Date/etc. in `ActiveRecord.yaml_column_permitted_classes` (otherwise changesets parse as empty). PayrollDeduction deliberately excluded (rebuilt on every recompute → would flood the log). 5 new tests; suite 120 runs, 0 failures.

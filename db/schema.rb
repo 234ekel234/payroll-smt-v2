@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_050357) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_07_050822) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -161,6 +161,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_050357) do
     t.index ["employee_id"], name: "index_payrolls_on_employee_id"
   end
 
+  create_table "pending_deductions", force: :cascade do |t|
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.string "description", null: false
+    t.bigint "employee_id", null: false
+    t.text "notes"
+    t.bigint "payroll_id"
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["employee_id", "status"], name: "index_pending_deductions_on_employee_id_and_status"
+    t.index ["employee_id"], name: "index_pending_deductions_on_employee_id"
+    t.index ["payroll_id"], name: "index_pending_deductions_on_payroll_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -227,6 +241,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_050357) do
   add_foreign_key "payroll_deductions", "deductions"
   add_foreign_key "payroll_deductions", "payrolls"
   add_foreign_key "payrolls", "employees"
+  add_foreign_key "pending_deductions", "employees"
+  add_foreign_key "pending_deductions", "payrolls"
   add_foreign_key "sessions", "users"
   add_foreign_key "time_slices", "daily_time_records"
 end

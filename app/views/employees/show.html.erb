@@ -121,6 +121,70 @@
     </div>
   </div>
 
+  <%# Pending Deductions %>
+  <div class="card shadow-sm border-0 mt-4">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">
+        <i class="bi bi-hourglass-split me-1"></i> Pending Deductions
+        <span class="badge bg-secondary rounded-pill ms-1"><%= @pending_deductions.count { |p| p.pending? } %> pending</span>
+      </h5>
+    </div>
+    <div class="card-body">
+      <% if @pending_deductions.any? %>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Description</th><th class="text-end">Amount</th><th class="text-center">Status</th><th>Added</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+              <% @pending_deductions.each do |pd| %>
+                <tr>
+                  <td><%= pd.description %></td>
+                  <td class="text-end"><%= number_to_currency(pd.amount, unit: "₱") %></td>
+                  <td class="text-center">
+                    <% badge = { "pending" => "bg-warning text-dark", "applied" => "bg-success", "cancelled" => "bg-secondary" }[pd.status] %>
+                    <span class="badge rounded-pill <%= badge %>"><%= pd.status.titleize %></span>
+                  </td>
+                  <td class="small text-muted"><%= pd.created_at.strftime("%b %d, %Y") %></td>
+                  <td class="text-end">
+                    <% if pd.pending? && can_manage_operations? %>
+                      <%= button_to "Cancel", cancel_pending_deduction_path(pd), method: :patch,
+                            class: "btn btn-sm btn-outline-secondary", form: { class: "d-inline" } %>
+                      <%= button_to "Remove", pending_deduction_path(pd), method: :delete,
+                            class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                            data: { turbo_confirm: "Remove this pending deduction?" } %>
+                    <% elsif pd.applied? && pd.payroll %>
+                      <%= link_to "View payroll", payroll_path(pd.payroll), class: "btn btn-sm btn-outline-primary" %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="text-muted small mb-3">No pending deductions. Add a one-off deduction (penalty, loan, cash advance) below — it applies the next time payroll is generated for this employee.</p>
+      <% end %>
+
+      <% if can_manage_operations? %>
+        <%= form_with url: pending_deductions_path, method: :post, class: "row g-2 align-items-end" do |f| %>
+          <%= hidden_field_tag "pending_deduction[employee_id]", @employee.id %>
+          <div class="col-md-5">
+            <label class="form-label small fw-bold mb-1">Description</label>
+            <%= text_field_tag "pending_deduction[description]", nil, class: "form-control form-control-sm", placeholder: "e.g. Lost tool penalty", required: true %>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">Amount</label>
+            <%= number_field_tag "pending_deduction[amount]", nil, step: :any, min: 0, class: "form-control form-control-sm", placeholder: "0.00", required: true %>
+          </div>
+          <div class="col-md-4">
+            <%= submit_tag "Add Pending Deduction", class: "btn btn-sm btn-primary" %>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
   <%# Payroll History %>
   <div class="card shadow-sm border-0 mt-4">
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">

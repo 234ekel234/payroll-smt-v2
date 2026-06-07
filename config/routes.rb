@@ -4,6 +4,9 @@ Rails.application.routes.draw do
   resources :passwords, param: :token
   resources :users
   resources :companies
+  resources :pending_deductions, only: %i[create destroy] do
+    member { patch :cancel }
+  end
   resources :shifts
   resources :pay_multipliers
   resources :holidays
