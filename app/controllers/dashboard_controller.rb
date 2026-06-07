@@ -31,6 +31,29 @@ class DashboardController < ApplicationController
       }
     end
 
+    # --- Deductions breakdown by category (for the selected year) ---
+    raw = PayrollDeduction.joins(:payroll)
+                          .where(payrolls: { start_date: range })
+                          .group(:category).sum(:amount)
+    cat_names = PayrollDeduction.categories.invert # {0 => "statutory", ...}
+    labels = {
+      "statutory" => "Statutory (SSS / PHIC / HDMF)",
+      "government_loan" => "Government Loans",
+      "cash_advance" => "Cash Advances",
+      "goods" => "Goods (Rice / Materials / Groceries)",
+      "adjustment" => "Adjustments (Late / UT / Overpayment)",
+      "standard" => "Other / Standard"
+    }
+    colors = {
+      "statutory" => "#4f46e5", "government_loan" => "#0ea5e9", "cash_advance" => "#f59e0b",
+      "goods" => "#10b981", "adjustment" => "#ef4444", "standard" => "#64748b"
+    }
+    @deduction_total = raw.values.sum.to_f
+    @deduction_breakdown = raw.map { |key, amt|
+      name = key.is_a?(Integer) ? cat_names[key] : key.to_s
+      { label: labels[name] || name.to_s.titleize, amount: amt.to_f, color: colors[name] || "#64748b" }
+    }.select { |r| r[:amount] > 0 }.sort_by { |r| -r[:amount] }
+
     # --- Panels ---
     @recent_payrolls = Payroll.includes(:employee).order(created_at: :desc).limit(8)
     @open_pending    = PendingDeduction.pending.includes(:employee).order(created_at: :desc).limit(6)
