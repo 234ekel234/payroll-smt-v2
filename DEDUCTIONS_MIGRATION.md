@@ -1,5 +1,17 @@
 # Deductions Refactor — Migration Plan (Option A: Unified Line Items)
 
+> ## ✅ COMPLETED 2026-06-07 — all 5 phases shipped
+> `PayrollDeduction` line items are now the single source of truth; the 11 hardcoded
+> columns were dropped from `payrolls`. Adding a new deduction type no longer needs a
+> migration. Phase commits: `9a123f7` (1–2), `9765832` (3), `4dc627c` (4), `0edca91` (5).
+> The sections below are the original plan, kept as a record of the approach.
+>
+> **Key landing points in the code:**
+> - `app/models/concerns/deduction_categories.rb` — `CATEGORIES`, `STATUTORY_KINDS`, `COLUMN_MAP`, `LABEL_POSITIONS`
+> - `app/models/payroll.rb` — `apply_amount_fields`, `apply_statutory_deductions`, `calculate_final_amounts!`, line-item getters
+> - `app/controllers/payrolls_controller.rb` — `amount_field_params`
+> - `lib/tasks/deductions.rake` — `tag_masters`, `reconcile` (the one-time `backfill` was removed in Phase 5)
+
 **Goal:** Make `PayrollDeduction` the single source of truth for every deduction. Eliminate the hardcoded payroll columns and the double-counting guard, so new deduction types never require a migration.
 
 **Strategy:** Expand → Migrate → Contract. The app stays fully working after every phase; we only drop old columns once the new path is proven.
