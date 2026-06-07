@@ -6,6 +6,7 @@
       <p class="text-muted small">Comprehensive audit of employee attendance and shift slicing.</p>
     </div>
     
+    <% if can_manage_operations? %>
     <div class="d-flex gap-2">
       <%= form_with url: import_google_daily_time_records_path, local: true, method: :post, class: "d-inline-flex gap-2 p-2 bg-white rounded border shadow-sm align-items-center" do |f| %>
         <small class="text-muted fw-bold text-uppercase" style="font-size: 0.7rem;">Google Sync:</small>
@@ -15,6 +16,7 @@
         </button>
       <% end %>
     </div>
+    <% end %>
   </div>
 
   <%# Search & Filter Section %>
@@ -162,8 +164,10 @@
                     <%= link_to daily_time_record_path(dtr), class: "btn btn-sm btn-outline-primary d-inline-flex align-items-center" do %>
                       <i class="bi bi-eye me-1"></i> View Record
                     <% end %>
+                    <% if can_manage_operations? %>
                     <%= link_to edit_daily_time_record_path(dtr), class: "btn btn-sm btn-outline-secondary d-inline-flex align-items-center" do %>
                       <i class="bi bi-pencil me-1"></i> Edit
+                    <% end %>
                     <% end %>
                   </div>
                 </td>

@@ -11,15 +11,17 @@
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
       <h5 class="mb-0 fw-bold text-primary">Employee Profile</h5>
       <div class="d-flex gap-2">
+        <% if can_manage_operations? %>
         <%= link_to edit_employee_path(@employee), class: "btn btn-outline-primary btn-sm d-flex align-items-center" do %>
           <i class="bi bi-pencil me-1"></i> Edit
         <% end %>
 
-        <%= button_to @employee, 
-            method: :delete, 
-            data: { confirm: "Are you sure? This will also affect associated payroll records." }, 
+        <%= button_to @employee,
+            method: :delete,
+            data: { confirm: "Are you sure? This will also affect associated payroll records." },
             class: "btn btn-outline-danger btn-sm" do %>
           <i class="bi bi-trash me-1"></i> Delete
+        <% end %>
         <% end %>
       </div>
     </div>

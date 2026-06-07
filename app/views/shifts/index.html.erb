@@ -4,8 +4,10 @@
       <h1 class="h3 mb-1 fw-bold">Shift Templates</h1>
       <p class="text-muted mb-0">Work schedules that can be assigned to employees.</p>
     </div>
+    <% if can_manage_settings? %>
     <%= link_to new_shift_path, class: "btn btn-primary shadow-sm" do %>
       <i class="bi bi-plus-circle me-1"></i> Add Shift
+    <% end %>
     <% end %>
   </div>
 
@@ -46,12 +48,16 @@
                   </span>
                 </td>
                 <td class="text-end pe-3">
+                  <% if can_manage_settings? %>
                   <div class="btn-group btn-group-sm shadow-sm">
                     <%= link_to "Edit", edit_shift_path(shift), class: "btn btn-outline-secondary" %>
                     <%= button_to "Delete", shift_path(shift), method: :delete,
                           class: "btn btn-outline-danger",
                           form: { data: { turbo_confirm: "Delete this shift? Employees on this schedule will lose their assignment." } } %>
                   </div>
+                  <% else %>
+                  <span class="text-muted small">—</span>
+                  <% end %>
                 </td>
               </tr>
             <% end %>

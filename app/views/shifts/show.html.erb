@@ -1,7 +1,9 @@
 <div class="mb-4 d-flex align-items-center justify-content-between">
   <h1>Shift Details: <span class="text-primary"><%= @shift.name %></span></h1>
   <div>
-    <%= link_to "Edit Template", edit_shift_path(@shift), class: "btn btn-warning" %>
+    <% if can_manage_settings? %>
+      <%= link_to "Edit Template", edit_shift_path(@shift), class: "btn btn-warning" %>
+    <% end %>
     <%= link_to "Back to Shifts", shifts_path, class: "btn btn-secondary" %>
   </div>
 </div>

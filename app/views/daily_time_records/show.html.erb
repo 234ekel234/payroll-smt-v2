@@ -8,7 +8,9 @@
       </p>
     </div>
     <div class="btn-group">
-      <%= link_to "Edit Record", edit_daily_time_record_path(@daily_time_record), class: "btn btn-outline-warning" %>
+      <% if can_manage_operations? %>
+        <%= link_to "Edit Record", edit_daily_time_record_path(@daily_time_record), class: "btn btn-outline-warning" %>
+      <% end %>
       <%= link_to "Back to List", daily_time_records_path, class: "btn btn-outline-secondary" %>
     </div>
   </div>

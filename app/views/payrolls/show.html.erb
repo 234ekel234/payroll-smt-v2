@@ -4,8 +4,10 @@
     <%= link_to payrolls_path, class: "btn btn-secondary shadow-sm" do %>
       <i class="bi bi-arrow-left"></i> Back to Payrolls
     <% end %>
+    <% if can_manage_operations? %>
     <%= link_to edit_payroll_path(@payroll), class: "btn btn-outline-primary shadow-sm" do %>
       <i class="bi bi-pencil"></i> Edit Record
+    <% end %>
     <% end %>
   </div>
 

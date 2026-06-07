@@ -3,8 +3,12 @@
 <%= render @gov_deduction_bracket %>
 
 <div>
-  <%= link_to "Edit this gov deduction bracket", edit_gov_deduction_bracket_path(@gov_deduction_bracket) %> |
+  <% if can_manage_settings? %>
+    <%= link_to "Edit this gov deduction bracket", edit_gov_deduction_bracket_path(@gov_deduction_bracket) %> |
+  <% end %>
   <%= link_to "Back to gov deduction brackets", gov_deduction_brackets_path %>
 
-  <%= button_to "Destroy this gov deduction bracket", @gov_deduction_bracket, method: :delete %>
+  <% if can_manage_settings? %>
+    <%= button_to "Destroy this gov deduction bracket", @gov_deduction_bracket, method: :delete %>
+  <% end %>
 </div>

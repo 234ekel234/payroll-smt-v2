@@ -9,6 +9,8 @@
 </p>
 
 <div class="d-flex gap-2">
-  <%= link_to "Edit", edit_holiday_path(@holiday), class: "btn btn-warning" %>
+  <% if can_manage_settings? %>
+    <%= link_to "Edit", edit_holiday_path(@holiday), class: "btn btn-warning" %>
+  <% end %>
   <%= link_to "Back", holidays_path, class: "btn btn-secondary" %>
 </div>

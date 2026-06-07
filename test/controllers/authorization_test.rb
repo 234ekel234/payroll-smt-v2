@@ -78,4 +78,30 @@ class AuthorizationTest < ActionDispatch::IntegrationTest
     get users_url
     assert_response :success
   end
+
+  # --- UI button gating (hide controls users can't action) ---
+
+  test "viewer sees no write buttons" do
+    sign_in_as(users(:two))
+    get employees_url
+    assert_no_match "Add New Employee", response.body
+    get shifts_url
+    assert_no_match "Add Shift", response.body
+  end
+
+  test "hr sees operational buttons but not settings buttons" do
+    sign_in_as(users(:hr))
+    get employees_url
+    assert_match "Add New Employee", response.body
+    get shifts_url
+    assert_no_match "Add Shift", response.body
+  end
+
+  test "admin sees settings buttons and users link" do
+    sign_in_as(users(:one))
+    get shifts_url
+    assert_match "Add Shift", response.body
+    get employees_url
+    assert_match users_path, response.body # Users link in navbar
+  end
 end

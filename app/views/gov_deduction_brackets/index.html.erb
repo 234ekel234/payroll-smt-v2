@@ -1,7 +1,9 @@
 <div class="container mt-4">
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1>Government Brackets</h1>
-    <%= link_to "New Bracket", new_gov_deduction_bracket_path, class: "btn btn-primary" %>
+    <% if can_manage_settings? %>
+      <%= link_to "New Bracket", new_gov_deduction_bracket_path, class: "btn btn-primary" %>
+    <% end %>
   </div>
 
   <%= form_with url: gov_deduction_brackets_path, method: :get, class: "row g-3 mb-4" do |f| %>
@@ -34,7 +36,11 @@
             <td><%= number_to_currency(bracket.range_min, unit: "₱") %> - <%= number_to_currency(bracket.range_max, unit: "₱") %></td>
             <td class="fw-bold text-primary"><%= number_to_currency(bracket.amount, unit: "₱") %></td>
             <td class="text-end">
-              <%= link_to "Edit", edit_gov_deduction_bracket_path(bracket), class: "btn btn-sm btn-outline-primary" %>
+              <% if can_manage_settings? %>
+                <%= link_to "Edit", edit_gov_deduction_bracket_path(bracket), class: "btn btn-sm btn-outline-primary" %>
+              <% else %>
+                <span class="text-muted small">—</span>
+              <% end %>
             </td>
           </tr>
         <% end %>

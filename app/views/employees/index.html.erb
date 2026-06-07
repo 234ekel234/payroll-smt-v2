@@ -6,8 +6,10 @@
       <h1 class="h3 mb-1 text-dark fw-bold">Employee Directory</h1>
       <p class="text-muted mb-0">Total Workforce: <span class="badge bg-secondary"><%= @employees.count %></span></p>
     </div>
-    <%= link_to new_employee_path, class: "btn btn-primary shadow-sm rounded-pill" do %>
-      <i class="bi bi-person-plus-fill me-1"></i> Add New Employee
+    <% if can_manage_operations? %>
+      <%= link_to new_employee_path, class: "btn btn-primary shadow-sm rounded-pill" do %>
+        <i class="bi bi-person-plus-fill me-1"></i> Add New Employee
+      <% end %>
     <% end %>
   </div>
 
@@ -43,24 +45,25 @@
 
   <%# --- Bulk Update Form --- %>
   <%= form_with url: bulk_update_employees_path, method: :patch, local: true do |bulk_f| %>
-    
+
+    <% if can_manage_operations? %>
     <div class="card shadow-sm border-0 mb-3 bg-white border-start border-primary border-4">
       <div class="card-body py-2 d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-3">
           <span class="small fw-bold text-primary text-uppercase">Bulk Actions:</span>
-          
-          <%= bulk_f.select :shift_id, 
-              Shift.order(:name).pluck(:name, :id), 
-              { include_blank: "Change Shift..." }, 
-              { class: "form-select form-select-sm", style: "width: 180px;" } %>
-          
-          <%= bulk_f.select :company, 
-              @companies, 
-              { include_blank: "Move Company..." }, 
+
+          <%= bulk_f.select :shift_id,
+              Shift.order(:name).pluck(:name, :id),
+              { include_blank: "Change Shift..." },
               { class: "form-select form-select-sm", style: "width: 180px;" } %>
 
-          <%= bulk_f.submit "Apply Changes", 
-              class: "btn btn-sm btn-primary rounded-pill px-3 shadow-sm", 
+          <%= bulk_f.select :company,
+              @companies,
+              { include_blank: "Move Company..." },
+              { class: "form-select form-select-sm", style: "width: 180px;" } %>
+
+          <%= bulk_f.submit "Apply Changes",
+              class: "btn btn-sm btn-primary rounded-pill px-3 shadow-sm",
               data: { confirm: "Apply these changes to all selected employees?" } %>
         </div>
         <div class="text-muted small">
@@ -68,6 +71,7 @@
         </div>
       </div>
     </div>
+    <% end %>
 
     <%# --- Table Section --- %>
     <div class="card shadow-sm border-0 overflow-hidden">
@@ -157,7 +161,9 @@
                   <td class="text-end pe-4">
                     <div class="btn-group shadow-sm">
                       <%= link_to employee, class: "btn btn-sm btn-outline-primary" do %>View<% end %>
-                      <%= link_to edit_employee_path(employee), class: "btn btn-sm btn-outline-secondary" do %>Edit<% end %>
+                      <% if can_manage_operations? %>
+                        <%= link_to edit_employee_path(employee), class: "btn btn-sm btn-outline-secondary" do %>Edit<% end %>
+                      <% end %>
                     </div>
                   </td>
                 </tr>
