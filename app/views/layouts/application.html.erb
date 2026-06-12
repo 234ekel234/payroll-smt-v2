@@ -42,55 +42,54 @@
               <%= link_to "Employees", employees_path, class: "nav-link #{'active' if controller_name == 'employees'}" %>
             </li>
 
-            <li class="nav-item">
-              <%= link_to "Attendance", daily_time_records_path, class: "nav-link #{'active' if controller_name == 'daily_time_records'}" %>
-            </li>
-
-            <li class="nav-item">
-              <%= link_to "Payroll", payrolls_path, class: "nav-link #{'active' if controller_name == 'payrolls'}" %>
-            </li>
-
-            <li class="nav-item">
-              <%= link_to "Deductions Worksheet", deductions_worksheet_path, class: "nav-link #{'active' if controller_name == 'deduction_worksheets'}" %>
-            </li>
-
+            <%# Payroll group %>
+            <% payroll_active = %w[payrolls daily_time_records deduction_worksheets].include?(controller_name) %>
             <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Reports</a>
-              <ul class="dropdown-menu dropdown-menu-end">
-                <li><%= link_to "Attendance Report", attendance_report_path, class: "dropdown-item" %></li>
-                <li><%= link_to "13th Month Pay", thirteenth_month_report_path, class: "dropdown-item" %></li>
+              <a class="nav-link dropdown-toggle <%= 'active' if payroll_active %>" href="#" role="button" data-bs-toggle="dropdown">Payroll</a>
+              <ul class="dropdown-menu">
+                <li><%= link_to "Payroll Runs", payrolls_path, class: "dropdown-item #{'active' if controller_name == 'payrolls'}" %></li>
+                <li><%= link_to "Attendance", daily_time_records_path, class: "dropdown-item #{'active' if controller_name == 'daily_time_records'}" %></li>
+                <li><%= link_to "Deductions Worksheet", deductions_worksheet_path, class: "dropdown-item #{'active' if controller_name == 'deduction_worksheets'}" %></li>
               </ul>
             </li>
 
-            <li class="nav-item">
-              <%= link_to "User Manual", manual_path, class: "nav-link #{'active' if controller_name == 'manual'}" %>
-            </li>
-
-            <li class="nav-item">
-              <%= link_to "Roadmap", roadmap_path, class: "nav-link #{'active' if controller_name == 'roadmap'}" %>
-            </li>
-
+            <%# Reports group %>
+            <% reports_active = controller_name == 'reports' %>
             <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                Settings
-              </a>
+              <a class="nav-link dropdown-toggle <%= 'active' if reports_active %>" href="#" role="button" data-bs-toggle="dropdown">Reports</a>
+              <ul class="dropdown-menu">
+                <li><%= link_to "Attendance", attendance_report_path, class: "dropdown-item" %></li>
+                <li><%= link_to "13th Month Pay", thirteenth_month_report_path, class: "dropdown-item" %></li>
+                <li><%= link_to "Remittance", remittance_report_path, class: "dropdown-item" %></li>
+              </ul>
+            </li>
+
+            <%# Settings group %>
+            <% settings_active = %w[shifts leave_types pay_multipliers deductions gov_deduction_brackets holidays companies users manual roadmap].include?(controller_name) %>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle <%= 'active' if settings_active %>" href="#" role="button" data-bs-toggle="dropdown">Settings</a>
               <ul class="dropdown-menu dropdown-menu-end">
+                <li class="dropdown-header">Workforce</li>
                 <li><%= link_to "Shifts", shifts_path, class: "dropdown-item" %></li>
                 <li><%= link_to "Leave Types", leave_types_path, class: "dropdown-item" %></li>
-                <li><%= link_to "Pay Multipliers", pay_multipliers_path, class: "dropdown-item" %></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><%= link_to "Deductions", deductions_path, class: "dropdown-item" %></li>
-                <li><%= link_to "Gov. Deductions", gov_deduction_brackets_path, class: "dropdown-item" %></li>
-                <li><hr class="dropdown-divider"></li>
                 <li><%= link_to "Holidays", holidays_path, class: "dropdown-item" %></li>
                 <% if can_manage_settings? %>
                   <li><%= link_to "Companies", companies_path, class: "dropdown-item" %></li>
                 <% end %>
+                <li><hr class="dropdown-divider"></li>
+                <li class="dropdown-header">Payroll Config</li>
+                <li><%= link_to "Pay Multipliers", pay_multipliers_path, class: "dropdown-item" %></li>
+                <li><%= link_to "Deductions", deductions_path, class: "dropdown-item" %></li>
+                <li><%= link_to "Gov. Deductions", gov_deduction_brackets_path, class: "dropdown-item" %></li>
                 <% if can_manage_users? %>
                   <li><hr class="dropdown-divider"></li>
+                  <li class="dropdown-header">Admin</li>
                   <li><%= link_to "Users", users_path, class: "dropdown-item" %></li>
                   <li><%= link_to "Audit Log", audit_log_path, class: "dropdown-item" %></li>
                 <% end %>
+                <li><hr class="dropdown-divider"></li>
+                <li><%= link_to "User Manual", manual_path, class: "dropdown-item" %></li>
+                <li><%= link_to "Roadmap", roadmap_path, class: "dropdown-item" %></li>
               </ul>
             </li>
 
