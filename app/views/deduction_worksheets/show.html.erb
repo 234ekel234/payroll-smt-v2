@@ -200,12 +200,42 @@
   })();
 </script>
 
-<%# Auto-submit statutory toggles on change — no Save button needed. %>
+<%# Statutory toggles save via fetch — no page reload. %>
 <script>
   (function () {
+    var csrf = document.querySelector('meta[name="csrf-token"]');
+
     document.querySelectorAll(".ws-statutory-form input[type='checkbox']").forEach(function (cb) {
       cb.addEventListener("change", function () {
-        cb.closest("form").requestSubmit();
+        var form = cb.closest("form");
+        var data = new FormData(form);
+        var label = cb.closest(".form-check");
+
+        fetch(form.action, {
+          method: "PATCH",
+          headers: {
+            "X-CSRF-Token": csrf ? csrf.content : "",
+            "Accept": "application/json"
+          },
+          body: data,
+          credentials: "same-origin"
+        }).then(function (res) {
+          if (res.ok) {
+            // Brief flash on the label to confirm save
+            if (label) {
+              label.style.transition = "opacity 0.15s";
+              label.style.opacity = "0.4";
+              setTimeout(function () { label.style.opacity = "1"; }, 200);
+            }
+          } else {
+            // Revert the toggle if the save failed
+            cb.checked = !cb.checked;
+            alert("Failed to save — please try again.");
+          }
+        }).catch(function () {
+          cb.checked = !cb.checked;
+          alert("Could not reach the server.");
+        });
       });
     });
   })();

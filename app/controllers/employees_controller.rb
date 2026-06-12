@@ -110,7 +110,10 @@ class EmployeesController < ApplicationController
   def update_statutory
     employee = Employee.find(params[:id])
     employee.update!(statutory_params)
-    redirect_back fallback_location: deductions_worksheet_path, notice: "Updated statutory preferences for #{employee.name}."
+    respond_to do |format|
+      format.html { redirect_back fallback_location: deductions_worksheet_path }
+      format.any  { head :no_content }
+    end
   end
 
   private
