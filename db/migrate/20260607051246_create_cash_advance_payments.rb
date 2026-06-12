@@ -8,6 +8,6 @@ class CreateCashAdvancePayments < ActiveRecord::Migration[8.1]
       t.timestamps
     end
     # One installment record per cash advance per payroll (idempotent re-generation).
-    add_index :cash_advance_payments, [:cash_advance_id, :payroll_id], unique: true
+    add_index :cash_advance_payments, [ :cash_advance_id, :payroll_id ], unique: true
   end
 end

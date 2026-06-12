@@ -23,7 +23,7 @@ class PayrollGeneratorAbsentHolidayTest < ActiveSupport::TestCase
     # Labor Day is a Friday (regular holiday); employee has a DTR for it
     start_date = Date.new(2026, 5, 1)
     end_date   = Date.new(2026, 5, 1)
-    dtr_dates  = [Date.new(2026, 5, 1)]
+    dtr_dates  = [ Date.new(2026, 5, 1) ]
 
     assert_equal 0.0, absent_pay(start_date, end_date, dtr_dates)
   end
@@ -42,7 +42,7 @@ class PayrollGeneratorAbsentHolidayTest < ActiveSupport::TestCase
     # Labor Day 2026 = Friday May 1. Day before (last work day) = Thursday Apr 30.
     start_date = Date.new(2026, 4, 27)
     end_date   = Date.new(2026, 5, 1)
-    dtr_dates  = [Date.new(2026, 4, 30)]  # present on Thursday, absent on Friday
+    dtr_dates  = [ Date.new(2026, 4, 30) ]  # present on Thursday, absent on Friday
 
     assert_equal @employee.basic_rate.to_f, absent_pay(start_date, end_date, dtr_dates)
   end
@@ -52,7 +52,7 @@ class PayrollGeneratorAbsentHolidayTest < ActiveSupport::TestCase
     start_date = Date.new(2026, 4, 1)
     end_date   = Date.new(2026, 4, 4)
     # Apr 4 is a Saturday → outside employee work_days (Mon–Fri), also skipped by holiday_type check
-    dtr_dates  = [Date.new(2026, 4, 3)]  # present Friday
+    dtr_dates  = [ Date.new(2026, 4, 3) ]  # present Friday
 
     assert_equal 0.0, absent_pay(start_date, end_date, dtr_dates)
   end
@@ -62,7 +62,7 @@ class PayrollGeneratorAbsentHolidayTest < ActiveSupport::TestCase
     # Use Christmas (Dec 25, Fri 2026) — employee present Dec 24 (Thu)
     start_date = Date.new(2026, 12, 21)
     end_date   = Date.new(2026, 12, 25)
-    dtr_dates  = [Date.new(2026, 12, 24)]  # present Thursday
+    dtr_dates  = [ Date.new(2026, 12, 24) ]  # present Thursday
 
     assert_equal @employee.basic_rate.to_f, absent_pay(start_date, end_date, dtr_dates)
   end

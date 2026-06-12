@@ -4,10 +4,10 @@ class Employee < ApplicationRecord
 
   # --- Associations ---
   belongs_to :shift, optional: true # The new template association
-  
+
   has_many :daily_time_records, dependent: :destroy
   has_many :payrolls, dependent: :destroy
-  
+
   # This join table stores the default/permanent deductions for this employee
   has_many :employee_deductions, dependent: :destroy
   has_many :deductions, through: :employee_deductions
@@ -40,7 +40,7 @@ class Employee < ApplicationRecord
   before_validation :set_rest_days
 
   # --- Custom Methods ---
-  
+
   # Returns the group shift time if assigned, otherwise falls back to local column
   def effective_shift_start
     shift&.shift_start || read_attribute(:shift_start)
@@ -57,12 +57,12 @@ class Employee < ApplicationRecord
     shift&.break_end || break_end
   end
 
-  # The "Safe Calculation" Helper: 
+  # The "Safe Calculation" Helper:
   # Moves the Year 2000 shift time to the actual date of the DTR.
   def expected_start_on(date)
     base_time = effective_shift_start
     return nil unless base_time
-    
+
     # .change resets the year/month/day but keeps the hours/minutes/seconds
     base_time.change(year: date.year, month: date.month, day: date.day)
   end

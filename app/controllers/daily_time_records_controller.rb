@@ -23,13 +23,13 @@ class DailyTimeRecordsController < ApplicationController
     case params[:status]
     when "Abnormal"
       # Show lates/issues but NOT total absences
-      @daily_time_records = @daily_time_records.where.not(abnormal_situation: [nil, "", "Absence"])
+      @daily_time_records = @daily_time_records.where.not(abnormal_situation: [ nil, "", "Absence" ])
     when "Absence"
       # Show only total absences
       @daily_time_records = @daily_time_records.where(abnormal_situation: "Absence")
     when "Normal"
       # Show only clean records
-      @daily_time_records = @daily_time_records.where(abnormal_situation: [nil, ""])
+      @daily_time_records = @daily_time_records.where(abnormal_situation: [ nil, "" ])
     end
 
     # 5. Filter by Date Range
@@ -110,8 +110,8 @@ class DailyTimeRecordsController < ApplicationController
 
   def daily_time_record_params
     params.require(:daily_time_record).permit(
-      :employee_id, :date, :clock_in, :clock_out, 
-      :abnormal_situation, :late_minutes, :overtime_minutes, 
+      :employee_id, :date, :clock_in, :clock_out,
+      :abnormal_situation, :late_minutes, :overtime_minutes,
       :night_diff_minutes, :holiday_minutes, :total_work_minutes
     )
   end

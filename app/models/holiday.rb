@@ -4,7 +4,7 @@ class Holiday < ApplicationRecord
 
   before_save :normalize_holiday_type
 
-  TYPES = ["regular", "special non-working"].freeze
+  TYPES = [ "regular", "special non-working" ].freeze
 
   validates :holiday_type, inclusion: { in: TYPES }
 

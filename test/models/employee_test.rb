@@ -38,13 +38,13 @@ class EmployeeTest < ActiveSupport::TestCase
   end
 
   test "rejects invalid work days" do
-    @employee.work_days = ["Monday", "Funday"]
+    @employee.work_days = [ "Monday", "Funday" ]
     assert_not @employee.valid?
     assert_match(/invalid days/, @employee.errors[:work_days].first)
   end
 
   test "set_rest_days derives rest_days from work_days" do
-    @employee.work_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+    @employee.work_days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" ]
     @employee.valid?
     assert_includes @employee.rest_days, "Saturday"
     assert_includes @employee.rest_days, "Sunday"

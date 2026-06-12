@@ -3,7 +3,7 @@
 puts "Cleaning existing records..."
 Employee.destroy_all
 
-WORK_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+WORK_DAYS = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" ]
 
 employees_data = [
   # --- San Mariano Trading ---

@@ -56,7 +56,7 @@ class DeductionsController < ApplicationController
   def toggle_status
     new_status = !@deduction.active
     @deduction.update(active: new_status)
-    
+
     message = new_status ? "Deduction is now Active." : "Deduction has been Archived."
     redirect_to deductions_path, notice: message
   end
@@ -70,14 +70,14 @@ class DeductionsController < ApplicationController
 
   def deduction_params
     params.require(:deduction).permit(
-      :name, 
-      :amount, 
-      :amount_type, 
-      :category, 
-      :deduction_type, 
-      :active, 
-      :notes, 
-      :applies_to, 
+      :name,
+      :amount,
+      :amount_type,
+      :category,
+      :deduction_type,
+      :active,
+      :notes,
+      :applies_to,
       :employee_group_id
     )
   end

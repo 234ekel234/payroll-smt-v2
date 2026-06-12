@@ -40,5 +40,5 @@ module DeductionCategories
   COLUMN_BACKED_CATEGORIES = %i[statutory government_loan cash_advance goods adjustment].freeze
 
   # Display order for the amount-field line items (label => position).
-  LABEL_POSITIONS = COLUMN_MAP.values.each_with_index.to_h { |meta, i| [meta[:label], 101 + i] }.freeze
+  LABEL_POSITIONS = COLUMN_MAP.values.each_with_index.to_h { |meta, i| [ meta[:label], 101 + i ] }.freeze
 end

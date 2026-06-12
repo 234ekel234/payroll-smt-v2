@@ -179,7 +179,7 @@ class ExcelSummaryGenerator
     late_ut_amount:    103, # CY
     overpayment:       104, # CZ
     total_deductions:  105, # DA
-    net_pay:           106, # DB
+    net_pay:           106 # DB
   }.freeze
 
   def initialize(payrolls, period_label, company_name,
@@ -460,7 +460,7 @@ class ExcelSummaryGenerator
         late_ut_amount:    payroll.late_ut_amount.to_f,
         overpayment:       payroll.overpayment.to_f,
         total_deductions:  payroll.total_deductions.to_f,
-        net_pay:           payroll.net_pay.to_f,
+        net_pay:           payroll.net_pay.to_f
       }
     end
 
@@ -560,7 +560,7 @@ class ExcelSummaryGenerator
     sheet.add_cell(sig_row,   pb_start_0,    nil)
 
     # Merge 3 cells on each side using RubyXL's merged_cells collection
-    [label_row, name_row, title_row].each do |r|
+    [ label_row, name_row, title_row ].each do |r|
       # RubyXL uses 0-based row, 0-based col for merged cell refs
       # Format: "A1:C1" style ref using actual Excel 1-based row numbers
       excel_row = r + 1  # convert 0-based to 1-based for the ref string
@@ -576,7 +576,7 @@ class ExcelSummaryGenerator
     end
 
     # Row heights
-    [label_row, name_row, title_row].each do |r|
+    [ label_row, name_row, title_row ].each do |r|
       sheet.sheet_data[r].ht            = @row10_height
       sheet.sheet_data[r].custom_height = true
     end
@@ -585,9 +585,9 @@ class ExcelSummaryGenerator
 
     # Style + borders
     footer_style = sheet.sheet_data[16]&.[](1)&.style_index || 0
-    [[label_row, pb_start_0], [label_row, merge_start_0],
-     [name_row,  pb_start_0], [name_row,  merge_start_0],
-     [title_row, pb_start_0], [title_row, merge_start_0]].each do |r, c|
+    [ [ label_row, pb_start_0 ], [ label_row, merge_start_0 ],
+     [ name_row,  pb_start_0 ], [ name_row,  merge_start_0 ],
+     [ title_row, pb_start_0 ], [ title_row, merge_start_0 ] ].each do |r, c|
       cell = sheet.sheet_data[r]&.[](c)
       next unless cell
       cell.style_index = footer_style

@@ -25,7 +25,7 @@ class DailyTimeRecord < ApplicationRecord
 
   def process_attendance_logic
     return unless clock_in && clock_out
-    
+
     # Run the Service
     summary = TimeSlicerService.new(self).run
 
@@ -34,13 +34,13 @@ class DailyTimeRecord < ApplicationRecord
     self.overtime_minutes    = summary[:overtime_minutes]
     self.night_diff_minutes  = summary[:night_diff_minutes]
     self.holiday_minutes     = summary[:holiday_minutes]
-    
+
     # REFRESH SLICES:
     # .clear removes the old slices from the association in memory.
-    # Because 'dependent: :destroy' is set on the has_many, Rails will 
+    # Because 'dependent: :destroy' is set on the has_many, Rails will
     # delete the old records from the DB when this DTR saves.
-    time_slices.clear 
-    
+    time_slices.clear
+
     summary[:slices].each do |s_data|
       time_slices.build(s_data)
     end
@@ -54,7 +54,7 @@ class DailyTimeRecord < ApplicationRecord
     issues << "OT"      if (overtime_minutes || 0) > 0
     issues << "Holiday" if (holiday_minutes || 0) > 0
     issues << "Absent"  if summary[:total_work_minutes] == 0
-    
+
     issues.any? ? issues.join(", ") : nil
   end
 end

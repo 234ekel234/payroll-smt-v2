@@ -1,16 +1,16 @@
 class ExcelPayrollGenerator
-  SLIP_HEIGHT = 26 
-  SLIP_WIDTH  = 3  
+  SLIP_HEIGHT = 26
+  SLIP_WIDTH  = 3
 
   def initialize(payrolls, company_name)
     @payrolls = payrolls
-    @company_display_name = company_name 
-    
+    @company_display_name = company_name
+
     # Sanitize name for file lookup: "U-BIX" -> "u_bix"
     safe_company_name = company_name.to_s.parameterize.underscore
-    
-    specific_path = Rails.root.join('lib', 'templates', "payslip_template_#{safe_company_name}.xlsx")
-    @default_path = Rails.root.join('lib', 'templates', 'payslip_template.xlsx')
+
+    specific_path = Rails.root.join("lib", "templates", "payslip_template_#{safe_company_name}.xlsx")
+    @default_path = Rails.root.join("lib", "templates", "payslip_template.xlsx")
 
     @template_path = File.exist?(specific_path) ? specific_path : @default_path
   end
@@ -22,10 +22,10 @@ class ExcelPayrollGenerator
     @payrolls.each_with_index do |payroll, index|
       page_index = index / 10
       pos_in_page = index % 10
-      
+
       col_in_page = pos_in_page % 5
       col_offset = col_in_page * SLIP_WIDTH
-      
+
       row_in_page = pos_in_page / 5
       row_offset = (row_in_page * SLIP_HEIGHT) + (page_index * 2 * SLIP_HEIGHT)
 
@@ -35,7 +35,7 @@ class ExcelPayrollGenerator
       # 3. If that's also "default", use a final fallback.
       employee_company = payroll.employee.company.presence || @company_display_name
       fallback   = ENV.fetch("DEFAULT_COMPANY_NAME", "")
-      final_name = (employee_company.downcase == 'default') ? fallback : employee_company
+      final_name = (employee_company.downcase == "default") ? fallback : employee_company
 
       # Pass the specific name to the injector
       inject_values(sheet, row_offset, col_offset, payroll, true, final_name)
@@ -51,7 +51,7 @@ class ExcelPayrollGenerator
     update = ->(row_idx, col_idx, value, fallback = 0) {
       existing_cell = sheet[row_idx] && sheet[row_idx][col_idx]
       style_id = existing_cell ? existing_cell.style_index : nil
-      
+
       new_cell = sheet.add_cell(row_idx, col_idx, value || fallback)
       new_cell.style_index = style_id if style_id
     }
@@ -64,10 +64,10 @@ class ExcelPayrollGenerator
 
     # --- EMPLOYEE INFO ---
     update.call(r + 1, c + 1, p.employee.name, "")
-    
+
     date_range = "#{p.start_date&.strftime('%m/%d')} - #{p.end_date&.strftime('%m/%d/%y')}"
     update.call(r + 2, c + 1, date_range, "")
-    
+
     # --- EARNINGS ---
     update.call(r + 3, c + 1, p.daily_rate.to_f)
     update.call(r + 4, c + 1, p.days_worked.to_f)
@@ -78,7 +78,7 @@ class ExcelPayrollGenerator
     update.call(r + 9, c + 1, p.holiday_pay.to_f)
     update.call(r + 10, c + 1, p.night_diff_pay.to_f)
     update.call(r + 11, c + 1, p.gross_pay.to_f)
-    
+
     # --- OTHER DEDUCTIONS (master/manual deductions without a dedicated cell) ---
     other_total = p.deductions_in(:standard)
     update.call(r + 12, c,     "Other Deductions", "")

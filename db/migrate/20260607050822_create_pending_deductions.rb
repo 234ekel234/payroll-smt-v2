@@ -10,6 +10,6 @@ class CreatePendingDeductions < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :pending_deductions, [:employee_id, :status]
+    add_index :pending_deductions, [ :employee_id, :status ]
   end
 end

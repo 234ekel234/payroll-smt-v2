@@ -25,14 +25,14 @@ Rails.application.routes.draw do
       patch :update_statutory
     end
   end
-  get    'deductions_worksheet',       to: 'deduction_worksheets#show'
-  delete 'deductions_worksheet/reset', to: 'deduction_worksheets#reset', as: :reset_deductions_worksheet
-  get 'attendance_report', to: 'reports#attendance'
-  get 'thirteenth_month_report', to: 'reports#thirteenth_month'
-  get 'remittance_report', to: 'reports#remittance'
-  get 'roadmap', to: 'roadmap#show'
-  get 'manual', to: 'manual#show'
-  get 'audit_log', to: 'audit_logs#index'
+  get    "deductions_worksheet",       to: "deduction_worksheets#show"
+  delete "deductions_worksheet/reset", to: "deduction_worksheets#reset", as: :reset_deductions_worksheet
+  get "attendance_report", to: "reports#attendance"
+  get "thirteenth_month_report", to: "reports#thirteenth_month"
+  get "remittance_report", to: "reports#remittance"
+  get "roadmap", to: "roadmap#show"
+  get "manual", to: "manual#show"
+  get "audit_log", to: "audit_logs#index"
   resources :daily_time_records do
     collection do
       post :import_file   # /daily_time_records/import_file
@@ -58,5 +58,4 @@ Rails.application.routes.draw do
   # Example of other resources if needed
   # resources :payrolls
   # resources :deductions
-
 end

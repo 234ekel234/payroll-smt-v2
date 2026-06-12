@@ -34,11 +34,11 @@ class Deduction < ApplicationRecord
 
     calculated_amount = if percentage?
                           (gross_amount.to_f * (amount.to_f / 100.0))
-                        else
+    else
                           amount.to_f
-                        end
+    end
 
-    [calculated_amount, 0].max.round(2)
+    [ calculated_amount, 0 ].max.round(2)
   end
 
   def formatted_amount
@@ -53,7 +53,7 @@ class Deduction < ApplicationRecord
 
   # 1. Prevent "Dummy" data names
   def name_is_not_generic
-    blacklisted_names = ["deduction", "statutory share", "statutory", "test", "temp", "dummy"]
+    blacklisted_names = [ "deduction", "statutory share", "statutory", "test", "temp", "dummy" ]
     if blacklisted_names.include?(name.to_s.downcase.strip)
       errors.add(:name, "is too generic. Please use a specific name (e.g., 'SSS Contribution' or 'Uniform Loan')")
     end

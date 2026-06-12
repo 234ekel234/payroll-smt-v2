@@ -35,7 +35,7 @@ holidays = [
   # Movable Islamic Holidays (2026 estimated dates — confirm with official proclamation)
   # =========================
   { date: "2026-03-31", name: "Eid'l Fitr (Feast of Ramadhan)", holiday_type: "regular", applies_to: "all", notes: "End of Ramadhan fasting period. Date subject to official proclamation." },
-  { date: "2026-06-07", name: "Eid'l Adha (Feast of Sacrifice)", holiday_type: "regular", applies_to: "all", notes: "Feast of the Sacrifice. Date subject to official proclamation." },
+  { date: "2026-06-07", name: "Eid'l Adha (Feast of Sacrifice)", holiday_type: "regular", applies_to: "all", notes: "Feast of the Sacrifice. Date subject to official proclamation." }
 ]
 
 holidays.each do |h|

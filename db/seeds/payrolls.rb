@@ -27,7 +27,7 @@ payroll_batch.each do |pid, data|
       days_worked:      data[:days],
       net_pay:          data[:net],
       # Calculating rough gross/deductions so the record isn't "empty"
-      gross_pay:        data[:net], 
+      gross_pay:        data[:net],
       total_deductions: 0.0,
       status:           "Processed",
       processed_at:     Time.current

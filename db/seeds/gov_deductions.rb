@@ -16,7 +16,7 @@ end
 
 # PhilHealth Logic (Range triggers)
 GovDeductionBracket.create!(deduction_type: :philhealth, range_min: 0, range_max: 10000, amount: 250.0)
-GovDeductionBracket.create!(deduction_type: :philhealth, range_min: 10000.01, range_max: 99999.99, amount: 0) 
+GovDeductionBracket.create!(deduction_type: :philhealth, range_min: 10000.01, range_max: 99999.99, amount: 0)
 GovDeductionBracket.create!(deduction_type: :philhealth, range_min: 100000, range_max: 9999999, amount: 2500.0)
 
 # Pag-IBIG Logic

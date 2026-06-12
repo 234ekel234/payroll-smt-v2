@@ -11,6 +11,6 @@ class CreateCashAdvances < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :cash_advances, [:employee_id, :status]
+    add_index :cash_advances, [ :employee_id, :status ]
   end
 end

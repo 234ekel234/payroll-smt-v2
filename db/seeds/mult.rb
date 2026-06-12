@@ -1,7 +1,7 @@
 PayMultiplier.delete_all
 
 PayMultiplier.create!([
-    # BASE REGULAR DAY
+  # BASE REGULAR DAY
   # ========================
   {
     code: "REGULAR",

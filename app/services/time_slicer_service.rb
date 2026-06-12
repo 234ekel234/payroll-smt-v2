@@ -14,7 +14,7 @@ class TimeSlicerService
     # These check the Shift Template first, then fall back to individual columns
     @shift_start = normalize_time(@employee.shift_start_time)
     @shift_end   = normalize_time(@employee.shift_end_time)
-    
+
     # Handle Overnight Shifts
     if @shift_start && @shift_end && @shift_end < @shift_start
       @shift_end += 1.day
@@ -26,7 +26,7 @@ class TimeSlicerService
     # 3. Normalize break times from Template or Employee
     @break_start = normalize_time(@employee.break_start_time)
     @break_end   = normalize_time(@employee.break_end_time)
-    
+
     if @break_start && @break_end
       @break_start += 1.day if @shift_start && @break_start < @shift_start
       @break_end   += 1.day if @break_end < @break_start
@@ -36,7 +36,7 @@ class TimeSlicerService
   def run
     # Safety Guard: If no schedule exists, return 0s to avoid crashes
     return empty_summary unless @shift_start && @shift_end
-    
+
     slices = generate_slices
     summarize(slices)
   end
@@ -46,7 +46,7 @@ class TimeSlicerService
   def generate_slices
     return [] unless @dtr.clock_in && @dtr.clock_out
 
-    c_in  = [@dtr.clock_in, @shift_start].max
+    c_in  = [ @dtr.clock_in, @shift_start ].max
     c_out = @dtr.clock_out
 
     # Preload holidays and multipliers once — avoids N+1 (one query per slice otherwise)
@@ -59,14 +59,14 @@ class TimeSlicerService
     qualifies_for_ot = minutes_past_shift > OVERTIME_GRACE_MINUTES
 
     # Define Boundaries for Slicing
-    effective_out = qualifies_for_ot ? c_out : [c_out, @shift_end].min
-    b = [c_in, effective_out]
-    
+    effective_out = qualifies_for_ot ? c_out : [ c_out, @shift_end ].min
+    b = [ c_in, effective_out ]
+
     b << @shift_start if @shift_start&.between?(c_in, effective_out)
     b << @shift_end   if qualifies_for_ot && @shift_end.between?(c_in, effective_out)
     b << @break_start if @break_start&.between?(c_in, effective_out)
     b << @break_end   if @break_end&.between?(c_in, effective_out)
-    
+
     # Night boundaries and Midnight transitions
     (c_in.to_date..effective_out.to_date).each do |d|
       ns = d.to_time.change(hour: NIGHT_START_HOUR)
@@ -78,8 +78,8 @@ class TimeSlicerService
     end
 
     sorted = b.compact.sort.uniq
-    all_segments = sorted.each_cons(2).map do |s_t, e_t| 
-      build_slice(s_t, e_t, c_in, qualifies_for_ot) 
+    all_segments = sorted.each_cons(2).map do |s_t, e_t|
+      build_slice(s_t, e_t, c_in, qualifies_for_ot)
     end
 
     # Remove unpaid break segments
@@ -134,7 +134,7 @@ class TimeSlicerService
 
     if code_parts.empty?
       "REGULAR"
-    elsif code_parts == ["OT"]
+    elsif code_parts == [ "OT" ]
       "OD-OT"
     else
       code_parts.join("-")
