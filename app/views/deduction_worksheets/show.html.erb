@@ -48,9 +48,10 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th class="ps-3" style="width: 22%;">Employee</th>
+                <th class="ps-3" style="width: 18%;">Employee</th>
                 <th>Deductions for this period</th>
-                <th class="text-end pe-3" style="width: 14%;">Fixed total</th>
+                <th class="text-end" style="width: 12%;">Fixed total</th>
+                <% if can_manage_operations? %><th class="pe-3" style="width: 26%;">Add one-off</th><% end %>
               </tr>
             </thead>
             <tbody>
@@ -61,12 +62,17 @@
                     <% if row[:items].any? %>
                       <div class="d-flex flex-wrap gap-2">
                         <% row[:items].each do |item| %>
-                          <span class="badge rounded-pill border bg-light text-dark fw-normal">
+                          <span class="badge rounded-pill border bg-light text-dark fw-normal d-inline-flex align-items-center">
                             <%= item[:label] %>
                             <% if item[:amount] %>
-                              · <span class="fw-semibold"><%= number_to_currency(item[:amount], unit: "₱") %></span>
+                              · <span class="fw-semibold ms-1"><%= number_to_currency(item[:amount], unit: "₱") %></span>
                             <% else %>
-                              · <span class="text-muted fst-italic"><%= item[:note] %></span>
+                              · <span class="text-muted fst-italic ms-1"><%= item[:note] %></span>
+                            <% end %>
+                            <% if item[:pending_id] && can_manage_operations? %>
+                              <%= button_to "×", pending_deduction_path(item[:pending_id]), method: :delete,
+                                    class: "btn btn-link btn-sm text-danger p-0 ms-2 lh-1 fw-bold",
+                                    form: { class: "d-inline" }, title: "Remove one-off" %>
                             <% end %>
                           </span>
                         <% end %>
@@ -75,17 +81,37 @@
                       <span class="text-muted small">No standing or pending deductions.</span>
                     <% end %>
                   </td>
-                  <td class="text-end pe-3 fw-semibold">
+                  <td class="text-end fw-semibold">
                     <%= number_to_currency(row[:fixed_total], unit: "₱") %>
-                    <% if row[:has_variable] %><span class="text-muted">+</span><% end %>
+                    <% if row[:has_variable] %><span class="text-muted" title="plus percentage/statutory at generation">+</span><% end %>
                   </td>
+                  <% if can_manage_operations? %>
+                    <td class="pe-3">
+                      <%= form_with url: pending_deductions_path, method: :post, class: "d-flex gap-1" do %>
+                        <%= hidden_field_tag "pending_deduction[employee_id]", row[:employee].id %>
+                        <select name="pending_deduction[description]" class="form-select form-select-sm ws-catalog-select" required>
+                          <option value="">— pick or type —</option>
+                          <% @catalog_deductions.each do |d| %>
+                            <option value="<%= d.name %>" data-amount="<%= d.fixed? ? d.amount.to_f : '' %>">
+                              <%= d.name %><%= d.fixed? ? " (₱#{number_with_precision(d.amount, precision: 2, strip_insignificant_zeros: true)})" : " (#{d.amount}% of gross)" %>
+                            </option>
+                          <% end %>
+                          <option value="__custom__">✏ Custom…</option>
+                        </select>
+                        <input type="text" name="pending_deduction[description]" class="form-control form-control-sm ws-custom-desc d-none" placeholder="Description" />
+                        <%= number_field_tag "pending_deduction[amount]", nil, step: :any, min: 0, class: "form-control form-control-sm ws-amount", style: "width: 90px;", placeholder: "₱", required: true %>
+                        <%= submit_tag "Add", class: "btn btn-sm btn-outline-primary" %>
+                      <% end %>
+                    </td>
+                  <% end %>
                 </tr>
               <% end %>
             </tbody>
             <tfoot class="table-light">
               <tr class="fw-bold">
                 <td class="ps-3" colspan="2">Subtotal — <%= company %></td>
-                <td class="text-end pe-3"><%= number_to_currency(rows.sum { |r| r[:fixed_total] }, unit: "₱") %></td>
+                <td class="text-end"><%= number_to_currency(rows.sum { |r| r[:fixed_total] }, unit: "₱") %></td>
+                <% if can_manage_operations? %><td class="pe-3"></td><% end %>
               </tr>
             </tfoot>
           </table>
@@ -103,3 +129,36 @@
     <%= empty_state "No active employees match this filter.", icon: "people" %>
   <% end %>
 </div>
+
+<%# Self-contained: catalog select auto-fills the amount, Custom option shows a text input. %>
+<script>
+  (function () {
+    document.querySelectorAll(".ws-catalog-select").forEach(function (sel) {
+      var form   = sel.closest("form");
+      var custom = form.querySelector(".ws-custom-desc");
+      var amt    = form.querySelector(".ws-amount");
+
+      sel.addEventListener("change", function () {
+        var opt = sel.options[sel.selectedIndex];
+        if (opt.value === "__custom__") {
+          // Switch to free-text mode: disable the select name so only the text
+          // input submits, show the text input.
+          sel.removeAttribute("name");
+          custom.setAttribute("name", "pending_deduction[description]");
+          custom.classList.remove("d-none");
+          custom.focus();
+          amt.value = "";
+        } else {
+          // Catalog item selected: restore select name, hide text input.
+          sel.setAttribute("name", "pending_deduction[description]");
+          custom.removeAttribute("name");
+          custom.classList.add("d-none");
+          custom.value = "";
+          // Auto-fill amount if the catalog item has a fixed amount.
+          if (opt.dataset.amount) amt.value = opt.dataset.amount;
+          else amt.value = "";
+        }
+      });
+    });
+  })();
+</script>

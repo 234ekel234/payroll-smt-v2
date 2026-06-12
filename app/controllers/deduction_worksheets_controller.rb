@@ -20,6 +20,9 @@ class DeductionWorksheetsController < ApplicationController
     @rows = employees.map { |employee| build_row(employee) }
     @grouped = @rows.group_by { |row| row[:employee].company.presence || "Unassigned" }
                     .sort_by { |company, _| company.to_s.downcase }
+
+    # Catalog deductions for the inline add form (name + fixed amount for auto-fill).
+    @catalog_deductions = Deduction.active.order(:name)
   end
 
   private
@@ -49,7 +52,7 @@ class DeductionWorksheetsController < ApplicationController
 
   def pending_items(employee)
     employee.pending_deductions.select(&:pending?).map do |pd|
-      { label: pd.description, amount: pd.amount.to_f, kind: "One-off" }
+      { label: pd.description, amount: pd.amount.to_f, kind: "One-off", pending_id: pd.id }
     end
   end
 
