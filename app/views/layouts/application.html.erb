@@ -50,6 +50,10 @@
               <%= link_to "Payroll", payrolls_path, class: "nav-link #{'active' if controller_name == 'payrolls'}" %>
             </li>
 
+            <li class="nav-item">
+              <%= link_to "Deductions Worksheet", deductions_worksheet_path, class: "nav-link #{'active' if controller_name == 'deduction_worksheets'}" %>
+            </li>
+
             <li class="nav-item dropdown">
               <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Reports</a>
               <ul class="dropdown-menu dropdown-menu-end">
