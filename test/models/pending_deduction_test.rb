@@ -3,6 +3,9 @@ require "test_helper"
 class PendingDeductionTest < ActiveSupport::TestCase
   setup do
     @employee = employees(:one)
+    # Isolate pending-deduction behavior from any recurring deductions the
+    # employee fixture carries, so the asserted totals reflect only the pending one.
+    @employee.employee_deductions.destroy_all
     @payroll = Payroll.create!(
       employee: @employee, start_date: Date.new(2026, 5, 1), end_date: Date.new(2026, 5, 15),
       gross_pay: 5000, net_pay: 5000, status: "draft"

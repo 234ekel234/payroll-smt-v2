@@ -132,7 +132,7 @@ class DailyTimeRecordImporter
   end
 
   def extract_spreadsheet_id(url)
-    match = url.match(%r{/d/([a-zA-Z0-9-_]+)})
+    match = url.match(%r{/d/([a-zA-Z0-9_-]+)})
     raise ArgumentError, "Invalid Google Sheet URL" unless match
     match[1]
   end
