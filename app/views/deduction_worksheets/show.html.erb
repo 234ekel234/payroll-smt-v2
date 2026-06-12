@@ -95,7 +95,7 @@
                   </td>
                   <td class="text-center">
                     <% if can_manage_operations? %>
-                      <%= form_with url: update_statutory_employee_path(emp), method: :patch, class: "d-flex flex-column gap-1 align-items-start" do |f| %>
+                      <%= form_with url: update_statutory_employee_path(emp), method: :patch, class: "ws-statutory-form d-flex flex-column gap-1 align-items-start" do |f| %>
                         <div class="form-check form-switch mb-0">
                           <input type="hidden" name="employee[apply_sss]" value="0">
                           <%= check_box_tag "employee[apply_sss]", "1", emp.apply_sss, class: "form-check-input", id: "sss_#{emp.id}" %>
@@ -111,7 +111,6 @@
                           <%= check_box_tag "employee[apply_hdmf]", "1", emp.apply_hdmf, class: "form-check-input", id: "hdmf_#{emp.id}" %>
                           <label class="form-check-label small" for="hdmf_<%= emp.id %>">Pag-IBIG</label>
                         </div>
-                        <%= f.submit "Save", class: "btn btn-xs btn-outline-secondary mt-1", style: "font-size: 0.7rem; padding: 1px 6px;" %>
                       <% end %>
                     <% else %>
                       <% [ ["SSS", emp.apply_sss], ["PH", emp.apply_phic], ["PI", emp.apply_hdmf] ].each do |label, on| %>
@@ -196,6 +195,17 @@
           if (opt.dataset.amount) amt.value = opt.dataset.amount;
           else amt.value = "";
         }
+      });
+    });
+  })();
+</script>
+
+<%# Auto-submit statutory toggles on change — no Save button needed. %>
+<script>
+  (function () {
+    document.querySelectorAll(".ws-statutory-form input[type='checkbox']").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        cb.closest("form").requestSubmit();
       });
     });
   })();
