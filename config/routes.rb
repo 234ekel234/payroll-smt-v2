@@ -21,6 +21,9 @@ Rails.application.routes.draw do
     collection do
       patch :bulk_update
     end
+    member do
+      patch :update_statutory
+    end
   end
   get    'deductions_worksheet',       to: 'deduction_worksheets#show'
   delete 'deductions_worksheet/reset', to: 'deduction_worksheets#reset', as: :reset_deductions_worksheet

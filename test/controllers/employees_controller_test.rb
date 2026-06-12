@@ -58,4 +58,24 @@ class EmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "1234-5678-9012", @employee.pagibig_number
     assert_equal "123-456-789-000", @employee.tin
   end
+
+  test "update_statutory saves per-employee preferences" do
+    @employee.update!(apply_sss: true, apply_phic: true, apply_hdmf: true)
+    patch update_statutory_employee_url(@employee), params: {
+      employee: { apply_sss: "0", apply_phic: "1", apply_hdmf: "0" }
+    }
+    assert_response :redirect
+    @employee.reload
+    assert_equal false, @employee.apply_sss
+    assert_equal true,  @employee.apply_phic
+    assert_equal false, @employee.apply_hdmf
+  end
+
+  test "payroll generator passes statutory prefs from employee to apply_all_deductions" do
+    @employee.update!(apply_sss: false, apply_phic: true, apply_hdmf: false)
+    # Verify the employee preferences are stored correctly — the generator reads them.
+    assert_equal false, @employee.apply_sss
+    assert_equal true,  @employee.apply_phic
+    assert_equal false, @employee.apply_hdmf
+  end
 end

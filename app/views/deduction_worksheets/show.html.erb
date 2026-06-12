@@ -10,7 +10,7 @@
         <i class="bi bi-x-circle me-1"></i> Reset One-offs
       <% end %>
     <% end %>
-    <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date, apply_sss: @apply_sss ? "1" : "0", apply_ph: @apply_ph ? "1" : "0", apply_pi: @apply_pi ? "1" : "0"), class: "btn btn-success" do %>
+    <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date), class: "btn btn-success" do %>
       <i class="bi bi-gear me-1"></i> Proceed to Generate
     <% end %>
   <% end %>
@@ -26,34 +26,12 @@
           <label class="form-label small fw-bold mb-1">End date</label>
           <%= date_field_tag :end_date, @end_date, class: "form-control form-control-sm" %>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-4">
           <label class="form-label small fw-bold mb-1">Companies <span class="text-muted fw-normal">(none = all)</span></label>
           <%= select_tag "companies[]", options_for_select(@companies_list, @selected_companies),
                 multiple: true, class: "form-select form-select-sm", size: 1 %>
         </div>
-        <div class="col-md-3">
-          <label class="form-label small fw-bold mb-1">
-            <i class="bi bi-bank me-1 text-primary"></i>Gov. deductions
-          </label>
-          <div class="d-flex gap-3">
-            <div class="form-check form-switch mb-0">
-              <input type="hidden" name="apply_sss" value="0">
-              <%= check_box_tag :apply_sss, "1", @apply_sss, class: "form-check-input" %>
-              <%= label_tag :apply_sss, "SSS", class: "form-check-label fw-semibold" %>
-            </div>
-            <div class="form-check form-switch mb-0">
-              <input type="hidden" name="apply_ph" value="0">
-              <%= check_box_tag :apply_ph, "1", @apply_ph, class: "form-check-input" %>
-              <%= label_tag :apply_ph, "PhilHealth", class: "form-check-label fw-semibold" %>
-            </div>
-            <div class="form-check form-switch mb-0">
-              <input type="hidden" name="apply_pi" value="0">
-              <%= check_box_tag :apply_pi, "1", @apply_pi, class: "form-check-input" %>
-              <%= label_tag :apply_pi, "Pag-IBIG", class: "form-check-label fw-semibold" %>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-1">
+        <div class="col-md-2">
           <%= submit_tag "Preview", class: "btn btn-sm btn-primary" %>
         </div>
       <% end %>
@@ -62,12 +40,9 @@
 
   <div class="alert alert-info small">
     <i class="bi bi-info-circle me-1"></i>
-    Fixed amounts (standing deductions, one-offs, cash-advance installments) are shown exactly.
-    Gov. contributions are computed from brackets at generation — amounts shown below are estimates.
-    <span class="ms-2 fw-semibold">
-      Will apply:
-      <%= [ (@apply_sss ? "SSS" : nil), (@apply_ph ? "PhilHealth" : nil), (@apply_pi ? "Pag-IBIG" : nil) ].compact.join(", ").presence || "none" %>
-    </span>
+    Fixed amounts are shown exactly. Gov. contributions (SSS / PhilHealth / Pag-IBIG) are computed
+    from brackets at generation — toggle them per employee in the <strong>Gov.</strong> column below.
+    Preferences are saved and carry over to every future payroll run.
   </div>
 
   <% if @rows.any? %>
@@ -81,16 +56,20 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th class="ps-3" style="width: 18%;">Employee</th>
+                <th class="ps-3" style="width: 16%;">Employee</th>
                 <th>Deductions for this period</th>
-                <th class="text-end" style="width: 12%;">Fixed total</th>
-                <% if can_manage_operations? %><th class="pe-3" style="width: 26%;">Add one-off</th><% end %>
+                <th class="text-center" style="width: 14%;">
+                  <i class="bi bi-bank me-1 text-primary"></i>Gov.
+                </th>
+                <th class="text-end" style="width: 10%;">Fixed total</th>
+                <% if can_manage_operations? %><th class="pe-3" style="width: 22%;">Add one-off</th><% end %>
               </tr>
             </thead>
             <tbody>
               <% rows.each do |row| %>
+                <% emp = row[:employee] %>
                 <tr>
-                  <td class="ps-3 fw-semibold"><%= row[:employee].name %></td>
+                  <td class="ps-3 fw-semibold"><%= emp.name %></td>
                   <td>
                     <% if row[:items].any? %>
                       <div class="d-flex flex-wrap gap-2">
@@ -114,6 +93,32 @@
                       <span class="text-muted small">No standing or pending deductions.</span>
                     <% end %>
                   </td>
+                  <td class="text-center">
+                    <% if can_manage_operations? %>
+                      <%= form_with url: update_statutory_employee_path(emp), method: :patch, class: "d-flex flex-column gap-1 align-items-start" do |f| %>
+                        <div class="form-check form-switch mb-0">
+                          <input type="hidden" name="employee[apply_sss]" value="0">
+                          <%= check_box_tag "employee[apply_sss]", "1", emp.apply_sss, class: "form-check-input", id: "sss_#{emp.id}" %>
+                          <label class="form-check-label small" for="sss_<%= emp.id %>">SSS</label>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                          <input type="hidden" name="employee[apply_phic]" value="0">
+                          <%= check_box_tag "employee[apply_phic]", "1", emp.apply_phic, class: "form-check-input", id: "phic_#{emp.id}" %>
+                          <label class="form-check-label small" for="phic_<%= emp.id %>">PhilHealth</label>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                          <input type="hidden" name="employee[apply_hdmf]" value="0">
+                          <%= check_box_tag "employee[apply_hdmf]", "1", emp.apply_hdmf, class: "form-check-input", id: "hdmf_#{emp.id}" %>
+                          <label class="form-check-label small" for="hdmf_<%= emp.id %>">Pag-IBIG</label>
+                        </div>
+                        <%= f.submit "Save", class: "btn btn-xs btn-outline-secondary mt-1", style: "font-size: 0.7rem; padding: 1px 6px;" %>
+                      <% end %>
+                    <% else %>
+                      <% [ ["SSS", emp.apply_sss], ["PH", emp.apply_phic], ["PI", emp.apply_hdmf] ].each do |label, on| %>
+                        <span class="badge rounded-pill <%= on ? 'bg-success' : 'bg-secondary' %>"><%= label %></span>
+                      <% end %>
+                    <% end %>
+                  </td>
                   <td class="text-end fw-semibold">
                     <%= number_to_currency(row[:fixed_total], unit: "₱") %>
                     <% if row[:has_variable] %><span class="text-muted" title="plus percentage/statutory at generation">+</span><% end %>
@@ -121,7 +126,7 @@
                   <% if can_manage_operations? %>
                     <td class="pe-3">
                       <%= form_with url: pending_deductions_path, method: :post, class: "d-flex gap-1" do %>
-                        <%= hidden_field_tag "pending_deduction[employee_id]", row[:employee].id %>
+                        <%= hidden_field_tag "pending_deduction[employee_id]", emp.id %>
                         <select name="pending_deduction[description]" class="form-select form-select-sm ws-catalog-select" required>
                           <option value="">— pick or type —</option>
                           <% @catalog_deductions.each do |d| %>
@@ -142,7 +147,7 @@
             </tbody>
             <tfoot class="table-light">
               <tr class="fw-bold">
-                <td class="ps-3" colspan="2">Subtotal — <%= company %></td>
+                <td class="ps-3" colspan="3">Subtotal — <%= company %></td>
                 <td class="text-end"><%= number_to_currency(rows.sum { |r| r[:fixed_total] }, unit: "₱") %></td>
                 <% if can_manage_operations? %><td class="pe-3"></td><% end %>
               </tr>

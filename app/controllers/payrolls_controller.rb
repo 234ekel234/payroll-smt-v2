@@ -75,14 +75,11 @@ class PayrollsController < ApplicationController
     end
 
     generator = PayrollGenerator.new(
-      start_date:    start_date, 
-      end_date:      end_date, 
-      employees:     employees_to_process,
-      deduction_ids: params[:deduction_ids] || [],
-      custom_amounts: params[:custom_amounts],
-      sss:           params[:apply_sss] == "1",
-      ph:            params[:apply_ph]  == "1",
-      pi:            params[:apply_pi]  == "1"
+      start_date:     start_date,
+      end_date:       end_date,
+      employees:      employees_to_process,
+      deduction_ids:  params[:deduction_ids] || [],
+      custom_amounts: params[:custom_amounts]
     )
 
     if generator.generate!

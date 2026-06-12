@@ -77,7 +77,7 @@ class EmployeesController < ApplicationController
   end
   def bulk_update
     @employees = Employee.where(id: params[:employee_ids])
-    
+
     # Only build a hash of attributes that were actually selected
     updates = {}
     updates[:shift_id] = params[:shift_id] if params[:shift_id].present?
@@ -102,6 +102,15 @@ class EmployeesController < ApplicationController
       end
       format.json { head :no_content }
     end
+  end
+
+  # PATCH /employees/:id/statutory
+  # Toggles SSS/PhilHealth/Pag-IBIG preferences for a single employee.
+  # Called inline from the Deductions Worksheet — redirects back.
+  def update_statutory
+    employee = Employee.find(params[:id])
+    employee.update!(statutory_params)
+    redirect_back fallback_location: deductions_worksheet_path, notice: "Updated statutory preferences for #{employee.name}."
   end
 
   private
@@ -132,5 +141,9 @@ class EmployeesController < ApplicationController
       :break_end,
       work_days: []
     )
+  end
+
+  def statutory_params
+    params.require(:employee).permit(:apply_sss, :apply_phic, :apply_hdmf)
   end
 end

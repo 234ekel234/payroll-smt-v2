@@ -7,11 +7,6 @@ class DeductionWorksheetsController < ApplicationController
     @end_date   = params[:end_date].presence&.to_date || Date.today.end_of_month
     @companies_list = Employee.where.not(company: [ nil, "" ]).distinct.pluck(:company).sort
     @selected_companies = Array(params[:companies]).reject(&:blank?)
-    # Default to all on when first visiting (no params yet); explicit "0" turns one off.
-    fresh = !params.key?(:start_date)
-    @apply_sss = fresh || params[:apply_sss] == "1"
-    @apply_ph  = fresh || params[:apply_ph]  == "1"
-    @apply_pi  = fresh || params[:apply_pi]  == "1"
 
     employees = filtered_employees.includes(:employee_deductions, :pending_deductions, :cash_advances, employee_deductions: :deduction)
 
@@ -33,11 +28,8 @@ class DeductionWorksheetsController < ApplicationController
 
     redirect_to deductions_worksheet_path(
       start_date: params[:start_date],
-      end_date: params[:end_date],
-      companies: @selected_companies,
-      apply_sss: params[:apply_sss],
-      apply_ph:  params[:apply_ph],
-      apply_pi:  params[:apply_pi]
+      end_date:   params[:end_date],
+      companies:  @selected_companies
     ), notice: "Cleared #{count} pending one-off #{'deduction'.pluralize(count)}."
   end
 

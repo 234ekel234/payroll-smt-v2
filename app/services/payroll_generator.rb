@@ -1,14 +1,10 @@
 class PayrollGenerator
-  def initialize(start_date:, end_date:, employees:, deduction_ids: [], custom_amounts: {}, sss: false, ph: false, pi: false)
+  def initialize(start_date:, end_date:, employees:, deduction_ids: [], custom_amounts: {})
     @start_date     = start_date
     @end_date       = end_date
     @employees      = Array(employees)
     @deduction_ids  = deduction_ids
-    # This captures the { "id" => "amount" } hash from your new form inputs
     @custom_amounts = custom_amounts || {}
-    @sss            = sss
-    @ph             = ph
-    @pi             = pi
   end
 
   def generate!
@@ -16,12 +12,12 @@ class PayrollGenerator
       @employees.each do |employee|
         # Clear existing 'draft' records to allow re-generation
         Payroll.where(
-          employee: employee, 
-          start_date: @start_date, 
-          end_date: @end_date, 
-          status: 'draft'
+          employee: employee,
+          start_date: @start_date,
+          end_date: @end_date,
+          status: "draft"
         ).destroy_all
-        
+
         process_employee(employee)
       end
     end
@@ -109,9 +105,9 @@ class PayrollGenerator
     payroll.apply_all_deductions(
       standard_ids:   @deduction_ids,
       custom_amounts: @custom_amounts,
-      sss: @sss,
-      ph:  @ph,
-      pi:  @pi
+      sss: employee.apply_sss,
+      ph:  employee.apply_phic,
+      pi:  employee.apply_hdmf
     )
     payroll
   end
@@ -153,5 +149,4 @@ class PayrollGenerator
     end
     nil
   end
-
 end
