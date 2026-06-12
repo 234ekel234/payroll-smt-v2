@@ -1,8 +1,8 @@
 # app/services/daily_time_record_importer.rb
 class DailyTimeRecordImporter
-  require 'roo'
-  require 'google/apis/sheets_v4'
-  require 'googleauth'
+  require "roo"
+  require "google/apis/sheets_v4"
+  require "googleauth"
 
   SCOPE = Google::Apis::SheetsV4::AUTH_SPREADSHEETS_READONLY
 
@@ -118,7 +118,7 @@ class DailyTimeRecordImporter
 
   def parse_time_for_date(value, date)
     return nil if value.blank?
-    
+
     begin
       # Use Time.zone to respect Asia/Manila
       t = value.is_a?(Time) || value.is_a?(DateTime) ? value : Time.zone.parse(value.to_s)
@@ -139,11 +139,9 @@ class DailyTimeRecordImporter
 
   def log_warn(message)
     Rails.logger.warn(message)
-    puts message
   end
 
   def log_info(message)
     Rails.logger.info(message)
-    puts message
   end
 end

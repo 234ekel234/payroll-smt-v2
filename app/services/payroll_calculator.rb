@@ -3,7 +3,7 @@ class PayrollCalculator
   def self.calculate_all(employee, reference_date, apply_sss: false, apply_ph: false, apply_pi: false)
     # Current Gross is for display (we can still calculate this from minutes for the UI)
     current_gross = calculate_period_gross_from_minutes(employee, reference_date)
-    
+
     # Contractual Base (Daily Rate * 26)
     projected_monthly = (employee.basic_rate || 0) * 26
 
@@ -13,12 +13,12 @@ class PayrollCalculator
       # Search for a payroll record in the previous month
       last_month_date = reference_date.last_month
       actual_last_month_pay = lookup_past_payroll_gross(employee, last_month_date)
-      
+
       # If found, use actual. If not (new hire/no history), use Projected Monthly fallback.
       sss_base = actual_last_month_pay > 0 ? actual_last_month_pay : projected_monthly
       sss_ee = calculate_sss_contribution(sss_base)
     end
-    
+
     ph_ee = apply_ph ? calculate_philhealth_contribution(projected_monthly) : 0
     pi_ee = apply_pi ? calculate_pagibig_contribution(projected_monthly) : 0
 
@@ -33,12 +33,15 @@ class PayrollCalculator
 
   private
 
-  # NEW: Looks at the Payroll table for historical data
+  # Looks at the Payroll table for historical data. Orders by start_date so a
+  # month with multiple payrolls deterministically uses the most recent one as
+  # the SSS contribution base.
   def self.lookup_past_payroll_gross(employee, date)
     past_payroll = employee.payrolls
                            .where(start_date: date.beginning_of_month..date.end_of_month)
-                           .first # You can add .where(status: 'finalized') if you have a status column
-    
+                           .order(start_date: :desc)
+                           .first
+
     past_payroll ? past_payroll.gross_pay.to_f : 0.0
   end
 
