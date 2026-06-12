@@ -33,6 +33,7 @@ Rails.application.routes.draw do
   get "roadmap", to: "roadmap#show"
   get "manual", to: "manual#show"
   get "audit_log", to: "audit_logs#index"
+  get "audit_log/:item_type/:item_id", to: "audit_logs#show", as: :record_audit_log
   resources :daily_time_records do
     collection do
       post :import_file   # /daily_time_records/import_file

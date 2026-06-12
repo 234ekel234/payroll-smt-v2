@@ -5,13 +5,19 @@
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom flex-wrap gap-2">
       <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-clock-history me-1"></i> Audit Log</h5>
 
-      <%= form_with url: audit_log_path, method: :get, class: "d-flex gap-2" do |f| %>
+      <%= form_with url: audit_log_path, method: :get, class: "d-flex gap-2 flex-wrap align-items-center" do |f| %>
         <%= f.select :item_type,
               options_for_select(AuditLogsController::AUDITED_TYPES.map { |t| [t.titleize, t] }, params[:item_type]),
-              { include_blank: "All records" }, { class: "form-select form-select-sm" } %>
+              { include_blank: "All records" }, { class: "form-select form-select-sm w-auto" } %>
         <%= f.select :event,
               options_for_select([%w[Created create], %w[Updated update], %w[Deleted destroy]], params[:event]),
-              { include_blank: "All events" }, { class: "form-select form-select-sm" } %>
+              { include_blank: "All events" }, { class: "form-select form-select-sm w-auto" } %>
+        <%= f.select :whodunnit,
+              options_for_select(@actor_options.map { |u| [u.name.presence || u.email_address, u.id.to_s] }, params[:whodunnit]),
+              { include_blank: "Anyone" }, { class: "form-select form-select-sm w-auto" } %>
+        <%= f.date_field :date_from, value: params[:date_from], class: "form-control form-control-sm w-auto", title: "From date" %>
+        <span class="text-muted small">–</span>
+        <%= f.date_field :date_to, value: params[:date_to], class: "form-control form-control-sm w-auto", title: "To date" %>
         <%= f.submit "Filter", class: "btn btn-sm btn-dark" %>
         <%= link_to "Reset", audit_log_path, class: "btn btn-sm btn-outline-secondary" %>
       <% end %>
@@ -35,7 +41,7 @@
                 <tr>
                   <td class="text-nowrap small"><%= version.created_at.strftime("%b %d, %Y %I:%M %p") %></td>
                   <td class="small"><%= audit_actor(version, @actors) %></td>
-                  <td class="small fw-semibold"><%= audit_item_label(version) %></td>
+                  <td class="small fw-semibold"><%= audit_item_link(version) %></td>
                   <td class="text-center">
                     <span class="badge <%= audit_event_badge(version.event) %>"><%= version.event.titleize %></span>
                   </td>
