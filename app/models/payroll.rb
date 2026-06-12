@@ -7,6 +7,15 @@ class Payroll < ApplicationRecord
   belongs_to :employee
   has_many :payroll_deductions, dependent: :destroy
   has_many :deductions, through: :payroll_deductions
+  # When a payroll is deleted, clear the FK on pending_deductions so PG doesn't block.
+  # The pending_deduction itself is kept for audit; it's reset to pending so it
+  # can be re-applied if the payroll is regenerated.
+  has_many :applied_pending_deductions,
+           class_name: "PendingDeduction",
+           foreign_key: :payroll_id,
+           dependent: :nullify
+
+  before_destroy :reset_pending_deductions
 
   has_many :daily_time_records, ->(payroll) {
     where(date: payroll.start_date..payroll.end_date)
@@ -161,6 +170,13 @@ class Payroll < ApplicationRecord
   end
 
   private
+
+  # Resets applied pending_deductions back to pending before the payroll is
+  # destroyed, so they can be re-applied if the period is regenerated.
+  # dependent: :nullify on the association clears payroll_id; this handles status.
+  def reset_pending_deductions
+    applied_pending_deductions.update_all(status: PendingDeduction.statuses[:pending])
+  end
 
   # Creates one categorized line item, linking the statutory master when relevant.
   def build_deduction_line_item(label, category, amount, statutory_kind: nil)
