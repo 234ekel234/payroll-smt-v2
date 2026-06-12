@@ -11,6 +11,7 @@ Rails.application.routes.draw do
     member { patch :cancel }
   end
   resources :shifts
+  resources :leave_types
   resources :pay_multipliers
   resources :holidays
   root "dashboard#index"
@@ -22,6 +23,7 @@ Rails.application.routes.draw do
   end
   get 'attendance_report', to: 'reports#attendance'
   get 'thirteenth_month_report', to: 'reports#thirteenth_month'
+  get 'remittance_report', to: 'reports#remittance'
   get 'roadmap', to: 'roadmap#show'
   get 'manual', to: 'manual#show'
   get 'audit_log', to: 'audit_logs#index'

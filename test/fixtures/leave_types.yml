@@ -1,0 +1,17 @@
+vacation:
+  name: Vacation Leave
+  code: VL
+  paid: true
+  requires_approval: true
+  default_annual_credits: 0
+  color: primary
+  active: true
+
+sick:
+  name: Sick Leave
+  code: SL
+  paid: true
+  requires_approval: true
+  default_annual_credits: 5
+  color: warning
+  active: true

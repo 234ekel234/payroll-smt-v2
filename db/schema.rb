@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_07_051246) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_12_042716) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -135,6 +135,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_07_051246) do
     t.string "name"
     t.text "notes"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "leave_types", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.string "code", null: false
+    t.string "color", default: "secondary", null: false
+    t.datetime "created_at", null: false
+    t.decimal "default_annual_credits", precision: 5, scale: 2, default: "0.0", null: false
+    t.text "description"
+    t.string "name", null: false
+    t.boolean "paid", default: true, null: false
+    t.boolean "requires_approval", default: true, null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((code)::text)", name: "index_leave_types_on_lower_code", unique: true
   end
 
   create_table "pay_multipliers", force: :cascade do |t|

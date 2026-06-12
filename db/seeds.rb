@@ -14,3 +14,5 @@ load Rails.root.join("db/seeds/mult.rb")
 load Rails.root.join("db/seeds/gov_deductions.rb")
 # puts "Seeding Master Deductions..."
 load Rails.root.join("db/seeds/deductions.rb")
+# puts "Seeding leave types..."
+load Rails.root.join("db/seeds/leave_types.rb")

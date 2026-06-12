@@ -1,0 +1,64 @@
+<% content_for :title, "Leave Types" %>
+
+<div class="container mt-4">
+  <%= page_header "Leave Types", subtitle: "Categories of leave employees can file (VL, SL, SIL, etc.).", icon: "calendar2-check" do %>
+    <% if can_manage_settings? %>
+      <%= link_to new_leave_type_path, class: "btn btn-primary" do %>
+        <i class="bi bi-plus-lg me-1"></i> Add Leave Type
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <% if @leave_types.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-3">Code</th>
+                <th>Name</th>
+                <th class="text-center">Paid</th>
+                <th class="text-center">Approval</th>
+                <th class="text-end">Annual Credits</th>
+                <th class="text-center">Status</th>
+                <th class="text-end pe-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @leave_types.each do |leave_type| %>
+                <tr<%= ' class=table-secondary'.html_safe unless leave_type.active %>>
+                  <td class="ps-3">
+                    <span class="badge rounded-pill bg-<%= leave_type.color %>"><%= leave_type.code %></span>
+                  </td>
+                  <td class="fw-semibold"><%= leave_type.name %></td>
+                  <td class="text-center">
+                    <%= leave_type.paid ? pill("Paid", "success") : pill("Unpaid", "secondary") %>
+                  </td>
+                  <td class="text-center">
+                    <%= leave_type.requires_approval ? pill("Required", "info") : pill("Auto", "secondary") %>
+                  </td>
+                  <td class="text-end"><%= leave_type.default_annual_credits.to_f.zero? ? "—" : "#{number_with_precision(leave_type.default_annual_credits, precision: 2, strip_insignificant_zeros: true)} days" %></td>
+                  <td class="text-center">
+                    <%= leave_type.active ? pill("Active", "success") : pill("Inactive", "secondary") %>
+                  </td>
+                  <td class="text-end pe-3">
+                    <%= link_to "View", leave_type_path(leave_type), class: "btn btn-sm btn-outline-secondary" %>
+                    <% if can_manage_settings? %>
+                      <%= link_to "Edit", edit_leave_type_path(leave_type), class: "btn btn-sm btn-outline-primary" %>
+                      <%= button_to "Delete", leave_type_path(leave_type), method: :delete,
+                            class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                            data: { turbo_confirm: "Delete #{leave_type.name}?" } %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <%= empty_state "No leave types yet.", icon: "calendar-x" %>
+      <% end %>
+    </div>
+  </div>
+</div>

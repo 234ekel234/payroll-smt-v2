@@ -1,0 +1,62 @@
+<%= form_with(model: leave_type, local: true) do |form| %>
+  <% if leave_type.errors.any? %>
+    <div class="alert alert-danger">
+      <h4 class="h6"><%= pluralize(leave_type.errors.count, "error") %> prevented saving:</h4>
+      <ul class="mb-0">
+        <% leave_type.errors.full_messages.each do |msg| %>
+          <li><%= msg %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="row g-3">
+    <div class="col-md-8">
+      <%= form.label :name, class: "form-label" %>
+      <%= form.text_field :name, class: "form-control", placeholder: "e.g., Vacation Leave" %>
+    </div>
+
+    <div class="col-md-4">
+      <%= form.label :code, class: "form-label" %>
+      <%= form.text_field :code, class: "form-control text-uppercase", placeholder: "e.g., VL" %>
+      <div class="form-text">Short unique code shown on badges.</div>
+    </div>
+
+    <div class="col-md-4">
+      <%= form.label :default_annual_credits, "Annual credits (days)", class: "form-label" %>
+      <%= form.number_field :default_annual_credits, step: 0.5, min: 0, class: "form-control" %>
+    </div>
+
+    <div class="col-md-4">
+      <%= form.label :color, "Badge color", class: "form-label" %>
+      <%= form.select :color, LeaveType::COLORS.map { |c| [c.titleize, c] }, {}, class: "form-select" %>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-end">
+      <div class="w-100">
+        <div class="form-check form-switch">
+          <%= form.check_box :paid, class: "form-check-input" %>
+          <%= form.label :paid, "Paid leave", class: "form-check-label" %>
+        </div>
+        <div class="form-check form-switch">
+          <%= form.check_box :requires_approval, class: "form-check-input" %>
+          <%= form.label :requires_approval, "Requires approval", class: "form-check-label" %>
+        </div>
+        <div class="form-check form-switch">
+          <%= form.check_box :active, class: "form-check-input" %>
+          <%= form.label :active, "Active", class: "form-check-label" %>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <%= form.label :description, class: "form-label" %>
+      <%= form.text_area :description, rows: 2, class: "form-control", placeholder: "Optional notes about this leave type." %>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <%= form.submit class: "btn btn-primary" %>
+    <%= link_to "Cancel", leave_types_path, class: "btn btn-secondary" %>
+  </div>
+<% end %>

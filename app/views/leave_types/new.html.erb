@@ -1,0 +1,10 @@
+<% content_for :title, "New Leave Type" %>
+
+<div class="container mt-4">
+  <%= page_header "New Leave Type", icon: "calendar2-plus" %>
+  <div class="card">
+    <div class="card-body">
+      <%= render "form", leave_type: @leave_type %>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,10 @@
+<% content_for :title, "Edit Leave Type" %>
+
+<div class="container mt-4">
+  <%= page_header "Edit Leave Type", subtitle: @leave_type.name, icon: "pencil-square" %>
+  <div class="card">
+    <div class="card-body">
+      <%= render "form", leave_type: @leave_type %>
+    </div>
+  </div>
+</div>
