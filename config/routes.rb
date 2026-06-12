@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   resources :pending_deductions, only: %i[create destroy] do
     member { patch :cancel }
   end
+  resources :employee_deductions, only: %i[create update destroy]
   resources :cash_advances, only: %i[create destroy] do
     member { patch :cancel }
   end

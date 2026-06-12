@@ -30,6 +30,9 @@ class EmployeesController < ApplicationController
     @payrolls = @employee.payrolls.order(start_date: :desc, created_at: :desc)
     @pending_deductions = @employee.pending_deductions.order(created_at: :desc)
     @cash_advances = @employee.cash_advances.order(created_at: :desc)
+    @employee_deductions = @employee.employee_deductions.includes(:deduction).order("deductions.name")
+    assigned_ids = @employee_deductions.map(&:deduction_id)
+    @available_deductions = Deduction.active.where.not(id: assigned_ids).order(:name)
   end
 
   # GET /employees/new

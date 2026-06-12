@@ -121,6 +121,85 @@
     </div>
   </div>
 
+  <%# Standing (recurring) Deductions — auto-applied every payroll run %>
+  <div class="card shadow-sm border-0 mt-4">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">
+        <i class="bi bi-arrow-repeat me-1"></i> Standing Deductions
+        <span class="badge bg-secondary rounded-pill ms-1"><%= @employee_deductions.count { |e| e.active } %> active</span>
+      </h5>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Recurring deductions applied automatically every time payroll is generated for this employee — set once, no re-entry.
+      </p>
+
+      <% if @employee_deductions.any? %>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Deduction</th><th>Amount</th><th class="text-center">Active</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+              <% @employee_deductions.each do |ed| %>
+                <tr class="<%= 'table-light text-muted' unless ed.active %>">
+                  <td class="fw-semibold"><%= ed.deduction.name %></td>
+                  <td>
+                    <% if ed.amount.present? %>
+                      <%= number_to_currency(ed.amount, unit: "₱") %>
+                    <% else %>
+                      <span class="text-muted">Catalog: <%= ed.deduction.formatted_amount %></span>
+                    <% end %>
+                  </td>
+                  <td class="text-center"><%= ed.active ? pill("Active", "success") : pill("Off", "secondary") %></td>
+                  <td class="text-end">
+                    <% if can_manage_operations? %>
+                      <%= form_with url: employee_deduction_path(ed), method: :patch, class: "d-inline-flex gap-1 align-items-center" do |f| %>
+                        <%= f.number_field :amount, value: ed.amount, step: :any, min: 0, class: "form-control form-control-sm", style: "width: 110px;", placeholder: "catalog" %>
+                        <div class="form-check form-switch mb-0">
+                          <%= f.check_box :active, { checked: ed.active, class: "form-check-input" }, "1", "0" %>
+                        </div>
+                        <%= f.submit "Save", class: "btn btn-sm btn-outline-primary" %>
+                      <% end %>
+                      <%= button_to "Remove", employee_deduction_path(ed), method: :delete,
+                            class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                            data: { turbo_confirm: "Remove #{ed.deduction.name} from this employee?" } %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="text-muted small mb-3">None yet. Add one below — leave the amount blank to use the catalog default (or % of gross).</p>
+      <% end %>
+
+      <% if can_manage_operations? %>
+        <% if @available_deductions.any? %>
+          <%= form_with url: employee_deductions_path, method: :post, class: "row g-2 align-items-end" do %>
+            <%= hidden_field_tag "employee_deduction[employee_id]", @employee.id %>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold mb-1">Deduction</label>
+              <%= select_tag "employee_deduction[deduction_id]",
+                    options_for_select(@available_deductions.map { |d| ["#{d.name} (#{d.formatted_amount})", d.id] }),
+                    class: "form-select form-select-sm", prompt: "Choose a deduction…" %>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold mb-1">Amount <span class="text-muted fw-normal">(optional)</span></label>
+              <%= number_field_tag "employee_deduction[amount]", nil, step: :any, min: 0, class: "form-control form-control-sm", placeholder: "catalog default" %>
+            </div>
+            <div class="col-md-3">
+              <%= submit_tag "Add Standing Deduction", class: "btn btn-sm btn-primary" %>
+            </div>
+          <% end %>
+        <% else %>
+          <p class="text-muted small mb-0">All active catalog deductions are already assigned. Add more in <%= link_to "Deductions", deductions_path, class: "text-decoration-none" %>.</p>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
   <%# Pending Deductions %>
   <div class="card shadow-sm border-0 mt-4">
     <div class="card-header bg-white py-3 border-bottom">

@@ -7,9 +7,9 @@ class Payroll < ApplicationRecord
   belongs_to :employee
   has_many :payroll_deductions, dependent: :destroy
   has_many :deductions, through: :payroll_deductions
-  
-  has_many :daily_time_records, ->(payroll) { 
-    where(date: payroll.start_date..payroll.end_date) 
+
+  has_many :daily_time_records, ->(payroll) {
+    where(date: payroll.start_date..payroll.end_date)
   }, through: :employee
 
   validates :start_date, :end_date, :gross_pay, presence: true
@@ -23,7 +23,7 @@ class Payroll < ApplicationRecord
   # Non-zero line items in display order — drives dynamic payslip rendering.
   def deduction_line_items
     payroll_deductions.reject { |pd| pd.amount.to_f.zero? }
-                      .sort_by { |pd| [pd.position.to_i, pd.id.to_i] }
+                      .sort_by { |pd| [ pd.position.to_i, pd.id.to_i ] }
   end
 
   # Sum of line items across the given categories (symbols).
@@ -62,19 +62,22 @@ class Payroll < ApplicationRecord
       # 1. Clear existing snapshots to ensure a fresh calculation (Prevents doubling on re-run)
       self.payroll_deductions.destroy_all
 
-      # 2. Apply Standard Master Deductions (Loans, Uniforms, etc.)
+      # 2. Apply the employee's standing (recurring) deductions automatically
+      apply_recurring_deductions
+
+      # 3. Apply Standard Master Deductions selected for this run (Loans, Uniforms, etc.)
       apply_standard_deductions(standard_ids, custom_amounts)
 
-      # 3. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
+      # 4. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
       apply_statutory_deductions(sss, ph, pi)
 
-      # 4. Apply this employee's pending one-off deductions, marking them resolved
+      # 5. Apply this employee's pending one-off deductions, marking them resolved
       apply_pending_deductions
 
-      # 5. Apply installment cash advances (decrement balance once per payroll)
+      # 6. Apply installment cash advances (decrement balance once per payroll)
       apply_cash_advances
 
-      # 6. Final Tally & Save
+      # 7. Final Tally & Save
       calculate_final_amounts!
     end
   end
@@ -104,7 +107,7 @@ class Payroll < ApplicationRecord
       payroll_deductions.create!(
         amount: amount,
         category: :standard,
-        label: ["Cash Advance", ca.description.presence].compact.join(": "),
+        label: [ "Cash Advance", ca.description.presence ].compact.join(": "),
         note: "Cash Advance Installment"
       )
     end
@@ -156,7 +159,7 @@ class Payroll < ApplicationRecord
 
     update_columns(
       total_deductions: total,
-      net_pay: [(gross_pay.to_f - total), 0].max.round(2)
+      net_pay: [ (gross_pay.to_f - total), 0 ].max.round(2)
     )
   end
 
@@ -185,11 +188,34 @@ class Payroll < ApplicationRecord
     end
   end
 
+  # Applies each of the employee's active standing deductions as a line item,
+  # using the per-employee override amount (or the catalog amount / % of gross).
+  def apply_recurring_deductions
+    employee.employee_deductions.active.includes(:deduction).each do |ed|
+      d = ed.deduction
+      amount = ed.amount_for(gross_pay).round(2)
+      next if amount <= 0
+
+      payroll_deductions.create!(
+        deduction: d,
+        amount: amount,
+        category: d.category_kind.presence || :standard,
+        label: d.name,
+        note: "Recurring Deduction"
+      )
+    end
+  end
+
   def apply_standard_deductions(selected_ids, custom_amounts = {})
     ids = Array(selected_ids).reject(&:blank?)
     return if ids.empty?
 
+    # Don't double-apply a deduction the employee already has as a standing one.
+    already_applied = payroll_deductions.where.not(deduction_id: nil).pluck(:deduction_id).to_set
+
     Deduction.where(id: ids).each do |d|
+      next if already_applied.include?(d.id)
+
       override = custom_amounts[d.id.to_s]
       amount = override.present? ? override.to_f : d.amount.to_f
       self.payroll_deductions.create!(
@@ -216,9 +242,9 @@ class Payroll < ApplicationRecord
     payroll_deductions.where(category: :statutory).delete_all
 
     {
-      sss:  [sss, results[:sss_ee],        "SSS"],
-      phic: [ph,  results[:philhealth_ee], "PHIC"],
-      hdmf: [pi,  results[:pagibig_ee],    "HDMF"]
+      sss:  [ sss, results[:sss_ee],        "SSS" ],
+      phic: [ ph,  results[:philhealth_ee], "PHIC" ],
+      hdmf: [ pi,  results[:pagibig_ee],    "HDMF" ]
     }.each do |kind, (apply, amount, label)|
       next unless apply && amount.to_f > 0
 
