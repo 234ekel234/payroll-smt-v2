@@ -10,14 +10,20 @@ class PayrollGenerator
   def generate!
     Payroll.transaction do
       @employees.each do |employee|
-        # Clear existing 'draft' records to allow re-generation
-        Payroll.where(
+        existing_drafts = Payroll.where(
           employee: employee,
           start_date: @start_date,
           end_date: @end_date,
           status: "draft"
-        ).destroy_all
+        )
 
+        # Reset any applied pending_deductions that reference these drafts back to
+        # pending so they're re-applied in the fresh run. Without this, the FK on
+        # pending_deductions.payroll_id blocks the delete.
+        PendingDeduction.where(payroll_id: existing_drafts.select(:id))
+                        .update_all(payroll_id: nil, status: PendingDeduction.statuses[:pending])
+
+        existing_drafts.destroy_all
         process_employee(employee)
       end
     end
