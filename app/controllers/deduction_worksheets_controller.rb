@@ -2,31 +2,44 @@ class DeductionWorksheetsController < ApplicationController
   before_action :require_staff
 
   # GET /deductions_worksheet
-  # Read-only preview of the deductions that will apply to each employee for an
-  # upcoming (not-yet-generated) payroll period. Fixed amounts are shown exactly;
-  # percentage/statutory items are flagged as computed at generation (they need
-  # gross, which only exists once the payroll runs).
   def show
     @start_date = params[:start_date].presence&.to_date || Date.today.beginning_of_month
     @end_date   = params[:end_date].presence&.to_date || Date.today.end_of_month
     @companies_list = Employee.where.not(company: [ nil, "" ]).distinct.pluck(:company).sort
     @selected_companies = Array(params[:companies]).reject(&:blank?)
 
-    scope = Employee.where(active: true)
-                    .includes(:employee_deductions, :pending_deductions, :cash_advances, employee_deductions: :deduction)
-    scope = scope.where(company: @selected_companies) if @selected_companies.any?
-    employees = scope.order(:company, :name)
+    employees = filtered_employees.includes(:employee_deductions, :pending_deductions, :cash_advances, employee_deductions: :deduction)
 
     @rows = employees.map { |employee| build_row(employee) }
     @grouped = @rows.group_by { |row| row[:employee].company.presence || "Unassigned" }
                     .sort_by { |company, _| company.to_s.downcase }
 
-    # Statutory deductions (SSS/PHIC/HDMF) are always computed at generation — they
-    # don't belong in the one-off picker.
     @catalog_deductions = Deduction.active.where.not(category_kind: :statutory).order(:name)
   end
 
+  # DELETE /deductions_worksheet/reset
+  # Destroys all pending (not yet applied) one-off deductions for every employee
+  # in the current company filter. Standing deductions and cash advances are untouched.
+  def reset
+    @selected_companies = Array(params[:companies]).reject(&:blank?)
+    employee_ids = filtered_employees.pluck(:id)
+
+    count = PendingDeduction.pending.where(employee_id: employee_ids).destroy_all.size
+
+    redirect_to deductions_worksheet_path(
+      start_date: params[:start_date],
+      end_date: params[:end_date],
+      companies: @selected_companies
+    ), notice: "Cleared #{count} pending one-off #{'deduction'.pluralize(count)}."
+  end
+
   private
+
+  def filtered_employees
+    scope = Employee.where(active: true)
+    scope = scope.where(company: @selected_companies) if @selected_companies&.any?
+    scope.order(:company, :name)
+  end
 
   def build_row(employee)
     items = standing_items(employee) + pending_items(employee) + advance_items(employee)

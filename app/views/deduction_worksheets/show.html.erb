@@ -2,6 +2,14 @@
 
 <div class="container mt-4">
   <%= page_header "Deductions Worksheet", subtitle: "Preview the deductions that will apply before you generate payroll.", icon: "list-check" do %>
+    <% if can_manage_operations? && @rows&.any? { |r| r[:items].any? { |i| i[:kind] == "One-off" } } %>
+      <%= button_to reset_deductions_worksheet_path(start_date: @start_date, end_date: @end_date, companies: @selected_companies),
+            method: :delete,
+            class: "btn btn-outline-danger",
+            data: { turbo_confirm: "Clear all staged one-off deductions for the current filter? Standing deductions and cash advances are not affected." } do %>
+        <i class="bi bi-x-circle me-1"></i> Reset One-offs
+      <% end %>
+    <% end %>
     <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date), class: "btn btn-success" do %>
       <i class="bi bi-gear me-1"></i> Proceed to Generate
     <% end %>

@@ -22,7 +22,8 @@ Rails.application.routes.draw do
       patch :bulk_update
     end
   end
-  get 'deductions_worksheet', to: 'deduction_worksheets#show'
+  get    'deductions_worksheet',       to: 'deduction_worksheets#show'
+  delete 'deductions_worksheet/reset', to: 'deduction_worksheets#reset', as: :reset_deductions_worksheet
   get 'attendance_report', to: 'reports#attendance'
   get 'thirteenth_month_report', to: 'reports#thirteenth_month'
   get 'remittance_report', to: 'reports#remittance'
