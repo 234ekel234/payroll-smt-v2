@@ -16,7 +16,7 @@
 
   <div>
     <strong>Daily rate:</strong>
-    <%= payroll.daily_rate %>
+    <%= number_to_currency(payroll.daily_rate, unit: "₱") %>
   </div>
 
   <div>
@@ -26,47 +26,47 @@
 
   <div>
     <strong>Allowance:</strong>
-    <%= payroll.allowance %>
+    <%= number_to_currency(payroll.allowance, unit: "₱") %>
   </div>
 
   <div>
     <strong>Basic pay:</strong>
-    <%= payroll.basic_pay %>
+    <%= number_to_currency(payroll.basic_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Overtime pay:</strong>
-    <%= payroll.overtime_pay %>
+    <%= number_to_currency(payroll.overtime_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Rest day pay:</strong>
-    <%= payroll.rest_day_pay %>
+    <%= number_to_currency(payroll.rest_day_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Holiday pay:</strong>
-    <%= payroll.holiday_pay %>
+    <%= number_to_currency(payroll.holiday_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Night diff pay:</strong>
-    <%= payroll.night_diff_pay %>
+    <%= number_to_currency(payroll.night_diff_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Gross pay:</strong>
-    <%= payroll.gross_pay %>
+    <%= number_to_currency(payroll.gross_pay, unit: "₱") %>
   </div>
 
   <div>
     <strong>Total deductions:</strong>
-    <%= payroll.total_deductions %>
+    <%= number_to_currency(payroll.total_deductions, unit: "₱") %>
   </div>
 
   <div>
     <strong>Net pay:</strong>
-    <%= payroll.net_pay %>
+    <%= number_to_currency(payroll.net_pay, unit: "₱") %>
   </div>
 
   <div>

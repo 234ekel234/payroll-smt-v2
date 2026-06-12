@@ -1,7 +1,7 @@
 <div id="<%= dom_id gov_deduction_bracket %>">
   <div>
     <strong>Amount:</strong>
-    <%= gov_deduction_bracket.amount %>
+    <%= number_to_currency(gov_deduction_bracket.amount, unit: "₱") %>
   </div>
 
   <div>
@@ -11,12 +11,12 @@
 
   <div>
     <strong>Range max:</strong>
-    <%= gov_deduction_bracket.range_max %>
+    <%= number_to_currency(gov_deduction_bracket.range_max, unit: "₱") %>
   </div>
 
   <div>
     <strong>Range min:</strong>
-    <%= gov_deduction_bracket.range_min %>
+    <%= number_to_currency(gov_deduction_bracket.range_min, unit: "₱") %>
   </div>
 
 </div>

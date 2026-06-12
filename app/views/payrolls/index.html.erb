@@ -165,9 +165,9 @@
                     <%= payroll.start_date&.strftime("%b %d") %> - <%= payroll.end_date&.strftime("%b %d, %Y") %>
                   </span>
                 </td>
-                <td class="text-end fw-semibold">₱<%= number_with_precision(payroll.gross_pay, precision: 2) %></td>
-                <td class="text-end text-danger">-₱<%= number_with_precision(payroll.total_deductions, precision: 2) %></td>
-                <td class="text-end fw-bold text-success">₱<%= number_with_precision(payroll.net_pay, precision: 2) %></td>
+                <td class="text-end fw-semibold"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
+                <td class="text-end text-danger">-<%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
+                <td class="text-end fw-bold text-success"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
                 
                 <td class="text-end pe-3">
                   <div class="d-flex justify-content-end align-items-center gap-2 flex-nowrap">
