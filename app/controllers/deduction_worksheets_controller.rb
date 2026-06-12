@@ -21,8 +21,9 @@ class DeductionWorksheetsController < ApplicationController
     @grouped = @rows.group_by { |row| row[:employee].company.presence || "Unassigned" }
                     .sort_by { |company, _| company.to_s.downcase }
 
-    # Catalog deductions for the inline add form (name + fixed amount for auto-fill).
-    @catalog_deductions = Deduction.active.order(:name)
+    # Statutory deductions (SSS/PHIC/HDMF) are always computed at generation — they
+    # don't belong in the one-off picker.
+    @catalog_deductions = Deduction.active.where.not(category_kind: :statutory).order(:name)
   end
 
   private

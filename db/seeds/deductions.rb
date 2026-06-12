@@ -2,22 +2,6 @@
 puts "Seeding Master Deduction Templates (UI Records)..."
 Deduction.destroy_all
 
-# --- Statutory (amounts computed dynamically from GovDeductionBracket) ---
-[
-  { name: 'SSS',  notes: 'Social Security System' },
-  { name: 'PHIC', notes: 'PhilHealth Insurance' },
-  { name: 'HDMF', notes: 'Pag-IBIG Fund' }
-].each do |item|
-  Deduction.create!(
-    name: item[:name],
-    category: 'Statutory',
-    active: true,
-    notes: item[:notes],
-    amount: 0.0,
-    amount_type: 'fixed'
-  )
-end
-
 # --- Loans ---
 [
   { name: 'SSS Loan',   notes: 'SSS salary loan repayment',  amount: 0.0 },
