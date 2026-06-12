@@ -46,17 +46,25 @@ class ReportsController < ApplicationController
 
   def thirteenth_month
     @year = (params[:year].presence || Date.today.year).to_i
+    @quarter = params[:quarter].presence&.to_i
+    @quarter = nil unless [ 1, 2, 3, 4 ].include?(@quarter)
+    @period_label = @quarter ? "Q#{@quarter} #{@year}" : @year.to_s
     @companies = Employee.distinct.pluck(:company).compact.sort
 
     employees = Employee.all
     employees = employees.where(company: params[:company]) if params[:company].present?
 
     @rows = employees.order(:name).map do |employee|
-      result = ThirteenthMonthCalculator.for(employee, @year)
-      { employee: employee, ytd_basic: result[:ytd_basic], thirteenth_month: result[:thirteenth_month] }
+      result = @quarter ? ThirteenthMonthCalculator.for_quarter(employee, @year, @quarter)
+                        : ThirteenthMonthCalculator.for(employee, @year)
+      { employee: employee, basic: result[:basic], thirteenth_month: result[:thirteenth_month] }
     end
-    # Only show employees with earnings in the year.
-    @rows.reject! { |r| r[:ytd_basic].zero? } if params[:hide_zero] == "1"
+    # Only show employees with earnings in the period.
+    @rows.reject! { |r| r[:basic].zero? } if params[:hide_zero] == "1"
+
+    # Group into per-company sections (with subtotals rendered in the view).
+    @grouped = @rows.group_by { |r| r[:employee].company.presence || "Unassigned" }
+                    .sort_by { |company, _| company.to_s.downcase }
   end
 
   # Statutory remittance report — SSS / PhilHealth / Pag-IBIG employee

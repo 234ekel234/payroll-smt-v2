@@ -3,10 +3,13 @@
 <div class="container mt-4">
   <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom flex-wrap gap-2">
-      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-gift me-1"></i> 13th Month Pay — <%= @year %></h5>
+      <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-gift me-1"></i> 13th Month Pay — <%= @period_label %></h5>
 
       <%= form_with url: thirteenth_month_report_path, method: :get, class: "d-flex gap-2 align-items-center" do |f| %>
         <%= f.number_field :year, value: @year, class: "form-control form-control-sm", style: "width: 110px;" %>
+        <%= f.select :quarter,
+              [["Full Year", ""], ["Q1 (Jan–Mar)", 1], ["Q2 (Apr–Jun)", 2], ["Q3 (Jul–Sep)", 3], ["Q4 (Oct–Dec)", 4]],
+              { selected: @quarter.to_s }, { class: "form-select form-select-sm", style: "width: 140px;" } %>
         <%= f.select :company, @companies, { include_blank: "All Companies", selected: params[:company] }, { class: "form-select form-select-sm" } %>
         <div class="form-check form-check-inline mb-0">
           <%= f.check_box :hide_zero, { checked: params[:hide_zero] == "1", class: "form-check-input" }, "1", "0" %>
@@ -19,7 +22,12 @@
     <div class="card-body p-0">
       <div class="alert alert-info rounded-0 mb-0 small">
         <i class="bi bi-info-circle me-1"></i>
-        Computed as <strong>total basic salary earned in <%= @year %> ÷ 12</strong> (Philippine standard).
+        <% if @quarter %>
+          Quarterly release: <strong>basic salary earned in <%= @period_label %> ÷ 12</strong>.
+          The divisor stays 12 — the four quarters sum to the full-year 13th month.
+        <% else %>
+          Computed as <strong>total basic salary earned in <%= @year %> ÷ 12</strong> (Philippine standard).
+        <% end %>
         Basic pay excludes allowances, overtime, holiday/rest premiums, and night differential.
       </div>
 
@@ -28,30 +36,44 @@
           <thead class="table-light">
             <tr>
               <th>Employee</th>
-              <th>Company</th>
-              <th class="text-end">YTD Basic Pay</th>
+              <th class="text-end"><%= @quarter ? "Quarter Basic Pay" : "YTD Basic Pay" %></th>
               <th class="text-end">13th Month Pay</th>
             </tr>
           </thead>
-          <tbody>
-            <% if @rows.any? %>
-              <% @rows.each do |row| %>
-                <tr>
-                  <td class="fw-semibold"><%= link_to row[:employee].name, employee_path(row[:employee]), class: "text-decoration-none" %></td>
-                  <td><span class="badge bg-light text-dark border"><%= row[:employee].company %></span></td>
-                  <td class="text-end"><%= number_to_currency(row[:ytd_basic], unit: "₱") %></td>
-                  <td class="text-end fw-bold text-success"><%= number_to_currency(row[:thirteenth_month], unit: "₱") %></td>
+          <% if @rows.any? %>
+            <% @grouped.each do |company, rows| %>
+              <tbody class="company-group">
+                <tr class="table-light company-toggle" style="cursor: pointer;" title="Show/hide employees">
+                  <td colspan="3" class="fw-bold ps-3">
+                    <i class="bi bi-chevron-down me-1 text-primary toggle-chevron"></i>
+                    <i class="bi bi-building me-1 text-primary"></i><%= company %>
+                    <span class="text-muted small fw-normal ms-1">(<%= rows.size %>)</span>
+                  </td>
                 </tr>
-              <% end %>
-            <% else %>
-              <tr><td colspan="4" class="text-center text-muted py-5">No employees to show.</td></tr>
+                <% rows.each do |row| %>
+                  <tr class="company-detail">
+                    <td class="ps-4"><%= link_to row[:employee].name, employee_path(row[:employee]), class: "text-decoration-none" %></td>
+                    <td class="text-end"><%= number_to_currency(row[:basic], unit: "₱") %></td>
+                    <td class="text-end fw-bold text-success"><%= number_to_currency(row[:thirteenth_month], unit: "₱") %></td>
+                  </tr>
+                <% end %>
+                <tr class="border-bottom">
+                  <td class="text-end fst-italic text-muted small">Subtotal (<%= rows.size %>)</td>
+                  <td class="text-end fw-semibold"><%= number_to_currency(rows.sum { |r| r[:basic] }, unit: "₱") %></td>
+                  <td class="text-end fw-semibold text-success"><%= number_to_currency(rows.sum { |r| r[:thirteenth_month] }, unit: "₱") %></td>
+                </tr>
+              </tbody>
             <% end %>
-          </tbody>
+          <% else %>
+            <tbody>
+              <tr><td colspan="3" class="text-center text-muted py-5">No employees to show.</td></tr>
+            </tbody>
+          <% end %>
           <% if @rows.any? %>
             <tfoot class="table-light">
               <tr class="fw-bold">
-                <td colspan="2">Total (<%= @rows.size %> employees)</td>
-                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:ytd_basic] }, unit: "₱") %></td>
+                <td class="text-end">TOTAL (<%= @rows.size %> employees)</td>
+                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:basic] }, unit: "₱") %></td>
                 <td class="text-end text-success"><%= number_to_currency(@rows.sum { |r| r[:thirteenth_month] }, unit: "₱") %></td>
               </tr>
             </tfoot>
@@ -61,3 +83,25 @@
     </div>
   </div>
 </div>
+
+<%# Self-contained collapse for the per-company sections. Plain DOM, no Stimulus
+    or Turbo dependency — collapsing hides the employee rows but keeps each
+    company's header and subtotal, so the collapsed view is a per-company summary. %>
+<script>
+  (function () {
+    document.querySelectorAll(".company-toggle").forEach(function (header) {
+      header.addEventListener("click", function () {
+        var group = header.closest("tbody");
+        var collapsed = group.classList.toggle("is-collapsed");
+        group.querySelectorAll(".company-detail").forEach(function (row) {
+          row.classList.toggle("d-none", collapsed);
+        });
+        var chevron = header.querySelector(".toggle-chevron");
+        if (chevron) {
+          chevron.classList.toggle("bi-chevron-down", !collapsed);
+          chevron.classList.toggle("bi-chevron-right", collapsed);
+        }
+      });
+    });
+  })();
+</script>

@@ -27,5 +27,26 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "should get 13th month report" do
     get thirteenth_month_report_url(year: 2026)
     assert_response :success
+    assert_match "13th Month Pay — 2026", response.body
+  end
+
+  test "13th month report groups employees by company with subtotals" do
+    get thirteenth_month_report_url(year: 2026)
+    assert_response :success
+    assert_match "Subtotal", response.body
+    assert_match employees(:one).company.to_s, response.body
+  end
+
+  test "13th month report renders a quarterly view" do
+    get thirteenth_month_report_url(year: 2026, quarter: 2)
+    assert_response :success
+    assert_match "Q2 2026", response.body
+    assert_match "Quarterly release", response.body
+  end
+
+  test "13th month report ignores an out-of-range quarter and falls back to full year" do
+    get thirteenth_month_report_url(year: 2026, quarter: 9)
+    assert_response :success
+    assert_match "13th Month Pay — 2026", response.body
   end
 end
