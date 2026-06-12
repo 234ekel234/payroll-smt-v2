@@ -42,36 +42,9 @@
               <%= f.date_field :end_date, value: @end_date, class: "form-control shadow-sm" %>
             </div>
 
-            <%# Statutory contributions (SSS/PhilHealth/Pag-IBIG) are stored per-employee — manage them on the Deductions Worksheet. %>
+            <%# Statutory and standard deductions are managed per-employee on the Deductions Worksheet. %>
 
-            <%# 2. STANDARD DEDUCTIONS WITH CUSTOM INPUTS %>
-            <div class="col-md-12 border-top pt-3 mt-3">
-              <label class="form-label fw-bold small text-uppercase text-primary">
-                <i class="bi bi-list-check"></i> Select Standard Deductions & Set Batch Amounts
-              </label>
-              <div class="row g-2 p-3 border rounded bg-white shadow-sm mx-0">
-                <% Deduction.where(active: true).where.not("name ILIKE ANY (array['%SSS%', '%PHIC%', '%PhilHealth%', '%Pag-IBIG%', '%HDMF%'])").each do |deduction| %>
-                  <div class="col-md-4 col-lg-3">
-                    <div class="input-group input-group-sm mb-2 shadow-sm">
-                      <div class="input-group-text bg-light border-end-0">
-                        <%= check_box_tag "deduction_ids[]", deduction.id, true, class: "form-check-input mt-0", id: "deduction_#{deduction.id}" %>
-                      </div>
-                      <span class="input-group-text flex-grow-1 bg-white small fw-semibold text-truncate" title="<%= deduction.name %>">
-                        <%= deduction.name %>
-                      </span>
-                      <%= number_field_tag "custom_amounts[#{deduction.id}]", 
-                                           number_with_precision(deduction.amount, precision: 2, delimiter: ''), 
-                                           step: :any, 
-                                           class: "form-control text-end fw-bold text-primary", 
-                                           style: "width: 90px;", 
-                                           placeholder: "0.00" %>
-                    </div>
-                  </div>
-                <% end %>
-              </div>
-            </div>
-
-            <%# 4. TARGETING %>
+            <%# 2. TARGETING %>
             <div class="col-md-12 border-top pt-3 mt-3">
               <div class="row g-3">
                 <div class="col-md-8">

@@ -57,7 +57,7 @@ class Payroll < ApplicationRecord
 
   # --- CORE LOGIC ---
 
-  def apply_all_deductions(standard_ids: [], custom_amounts: {}, sss: false, ph: false, pi: false)
+  def apply_all_deductions(sss: false, ph: false, pi: false)
     transaction do
       # 1. Clear existing snapshots to ensure a fresh calculation (Prevents doubling on re-run)
       self.payroll_deductions.destroy_all
@@ -65,13 +65,10 @@ class Payroll < ApplicationRecord
       # 2. Apply the employee's standing (recurring) deductions automatically
       apply_recurring_deductions
 
-      # 3. Apply Standard Master Deductions selected for this run (Loans, Uniforms, etc.)
-      apply_standard_deductions(standard_ids, custom_amounts)
-
-      # 4. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
+      # 3. Apply Statutory Deductions (SSS, PhilHealth, Pag-IBIG)
       apply_statutory_deductions(sss, ph, pi)
 
-      # 5. Apply this employee's pending one-off deductions, marking them resolved
+      # 4. Apply this employee's pending one-off deductions, marking them resolved
       apply_pending_deductions
 
       # 6. Apply installment cash advances (decrement balance once per payroll)
@@ -202,28 +199,6 @@ class Payroll < ApplicationRecord
         category: d.category_kind.presence || :standard,
         label: d.name,
         note: "Recurring Deduction"
-      )
-    end
-  end
-
-  def apply_standard_deductions(selected_ids, custom_amounts = {})
-    ids = Array(selected_ids).reject(&:blank?)
-    return if ids.empty?
-
-    # Don't double-apply a deduction the employee already has as a standing one.
-    already_applied = payroll_deductions.where.not(deduction_id: nil).pluck(:deduction_id).to_set
-
-    Deduction.where(id: ids).each do |d|
-      next if already_applied.include?(d.id)
-
-      override = custom_amounts[d.id.to_s]
-      amount = override.present? ? override.to_f : d.amount.to_f
-      self.payroll_deductions.create!(
-        deduction: d,
-        amount: amount,
-        category: :standard,
-        label: d.name,
-        note: "Standard Deduction"
       )
     end
   end

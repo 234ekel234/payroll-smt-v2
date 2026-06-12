@@ -6,7 +6,7 @@ class PayrollsController < ApplicationController
   def index
     @payrolls = fetch_filtered_payrolls
     @companies = Employee.distinct.pluck(:company).compact.sort
-    
+
     respond_to do |format|
       format.html
       format.xlsx { send_summary_excel }
@@ -30,12 +30,12 @@ class PayrollsController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        html = render_to_string(template: 'payrolls/show', layout: 'pdf', formats: [:html])
-        grover = Grover.new(html, format: 'A4', print_background: true)
-        send_data grover.to_pdf, 
-                  filename: "Payslip_#{@payroll.employee.name.parameterize}.pdf", 
-                  type: 'application/pdf', 
-                  disposition: 'inline'
+        html = render_to_string(template: "payrolls/show", layout: "pdf", formats: [ :html ])
+        grover = Grover.new(html, format: "A4", print_background: true)
+        send_data grover.to_pdf,
+                  filename: "Payslip_#{@payroll.employee.name.parameterize}.pdf",
+                  type: "application/pdf",
+                  disposition: "inline"
       end
     end
   end
@@ -75,15 +75,13 @@ class PayrollsController < ApplicationController
     end
 
     generator = PayrollGenerator.new(
-      start_date:     start_date,
-      end_date:       end_date,
-      employees:      employees_to_process,
-      deduction_ids:  params[:deduction_ids] || [],
-      custom_amounts: params[:custom_amounts]
+      start_date: start_date,
+      end_date:   end_date,
+      employees:  employees_to_process
     )
 
     if generator.generate!
-      redirect_to payrolls_path(start_date: start_date, end_date: end_date), 
+      redirect_to payrolls_path(start_date: start_date, end_date: end_date),
                   notice: "Generated payroll for #{employees_to_process.count} employees."
     else
       redirect_to payrolls_path, alert: "Error during batch generation."
@@ -99,21 +97,21 @@ class PayrollsController < ApplicationController
 
     respond_to do |format|
       format.pdf do
-        html = render_to_string(template: 'payrolls/bulk_print', layout: 'pdf', formats: [:html])
-        grover = Grover.new(html, 
-          format: 'A4',
-          margin: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' },
+        html = render_to_string(template: "payrolls/bulk_print", layout: "pdf", formats: [ :html ])
+        grover = Grover.new(html,
+          format: "A4",
+          margin: { top: "10mm", bottom: "10mm", left: "10mm", right: "10mm" },
           print_background: true
         )
-        send_data grover.to_pdf, 
-                  filename: "Bulk_Payslips_#{@start_date}.pdf", 
-                  type: 'application/pdf', 
-                  disposition: 'inline'
+        send_data grover.to_pdf,
+                  filename: "Bulk_Payslips_#{@start_date}.pdf",
+                  type: "application/pdf",
+                  disposition: "inline"
       end
 
       format.xlsx do
         selected_companies = Array(params[:companies])
-        
+
         # 1. Determine which Template File to load.
         # If one company is selected, we try to load its specific .xlsx file.
         # Otherwise, we load the 'default' template file.
@@ -124,9 +122,9 @@ class PayrollsController < ApplicationController
         # The generator will look at each individual payroll record to determine the PRINTED name.
         generator = ExcelPayrollGenerator.new(@payrolls, template_key)
         workbook = generator.generate
-        
-        send_data workbook.stream.read, 
-                  filename: "Bulk_Payslips_#{@start_date}.xlsx", 
+
+        send_data workbook.stream.read,
+                  filename: "Bulk_Payslips_#{@start_date}.xlsx",
                   type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       end
     end
@@ -186,8 +184,8 @@ class PayrollsController < ApplicationController
     generator = ExcelSummaryGenerator.new(@payrolls, period_label, display_name)
     workbook = generator.generate
 
-    send_data workbook.stream.read, 
-              filename: "Payroll_Summary_#{@start_date}.xlsx", 
+    send_data workbook.stream.read,
+              filename: "Payroll_Summary_#{@start_date}.xlsx",
               type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   end
 
@@ -196,8 +194,8 @@ class PayrollsController < ApplicationController
       :employee_id, :start_date, :end_date, :daily_rate, :days_worked,
       :allowance, :basic_pay, :overtime_pay, :rest_day_pay, :holiday_pay,
       :night_diff_pay, :gross_pay, :total_deductions, :net_pay, :status,
-      :deduction_ids => [],
-      :payroll_deductions_attributes => [:id, :note, :amount, :_destroy]
+      deduction_ids: [],
+      payroll_deductions_attributes: [ :id, :note, :amount, :_destroy ]
     )
   end
 

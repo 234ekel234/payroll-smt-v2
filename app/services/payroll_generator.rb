@@ -1,10 +1,8 @@
 class PayrollGenerator
-  def initialize(start_date:, end_date:, employees:, deduction_ids: [], custom_amounts: {})
-    @start_date     = start_date
-    @end_date       = end_date
-    @employees      = Array(employees)
-    @deduction_ids  = deduction_ids
-    @custom_amounts = custom_amounts || {}
+  def initialize(start_date:, end_date:, employees:)
+    @start_date = start_date
+    @end_date   = end_date
+    @employees  = Array(employees)
   end
 
   def generate!
@@ -109,8 +107,6 @@ class PayrollGenerator
     # 5. Apply deductions — standard (with any custom overrides) and statutory together
     # so destroy_all inside apply_all_deductions does not wipe standard deductions.
     payroll.apply_all_deductions(
-      standard_ids:   @deduction_ids,
-      custom_amounts: @custom_amounts,
       sss: employee.apply_sss,
       ph:  employee.apply_phic,
       pi:  employee.apply_hdmf

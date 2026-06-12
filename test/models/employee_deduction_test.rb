@@ -51,13 +51,6 @@ class EmployeeDeductionTest < ActiveSupport::TestCase
     assert_equal 0.0, payroll.total_deductions
   end
 
-  test "a standing deduction is not double-applied when also selected for the run" do
-    EmployeeDeduction.create!(employee: @employee, deduction: @fixed, amount: 500)
-    payroll = build_payroll
-    payroll.apply_all_deductions(standard_ids: [ @fixed.id ])
-    assert_equal 1, payroll.payroll_deductions.where(deduction: @fixed).count
-    assert_equal 500.0, payroll.total_deductions
-  end
 
   # --- validations ---
 
