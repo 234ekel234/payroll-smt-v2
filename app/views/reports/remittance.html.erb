@@ -1,0 +1,146 @@
+<% content_for :title, "Statutory Remittance" %>
+
+<div class="container mt-4">
+  <%= page_header "Statutory Remittance", subtitle: "Monthly SSS, PhilHealth, and Pag-IBIG employee contributions for government remittance, grouped by company.", icon: "bank" %>
+
+  <%# ---------- Filter bar ---------- %>
+  <div class="card mb-4">
+    <div class="card-body">
+      <%= form_with url: remittance_report_path, method: :get, class: "row g-2 align-items-end" do |f| %>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Month</label>
+          <%= f.month_field :month, value: @month.strftime("%Y-%m"),
+                class: "form-control form-control-sm", onchange: "this.form.submit()" %>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Company</label>
+          <%= f.select :company, @companies, { include_blank: "All Companies", selected: @company },
+                { class: "form-select form-select-sm", onchange: "this.form.submit()" } %>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Agency</label>
+          <%= f.select :agency,
+                [ [ "SSS (R3)", "SSS" ], [ "PhilHealth (RF1)", "PHIC" ], [ "Pag-IBIG (MCRF)", "HDMF" ] ],
+                { include_blank: "All Agencies", selected: @agency },
+                { class: "form-select form-select-sm", onchange: "this.form.submit()" } %>
+        </div>
+        <div class="col-6 col-md-3 d-flex gap-2">
+          <%= f.submit "Apply", class: "btn btn-sm btn-dark flex-grow-1" %>
+          <%= link_to remittance_report_path(month: @month.strftime("%Y-%m"), company: @company, agency: @agency, format: :xlsx),
+                class: "btn btn-sm btn-success", title: "Download Excel" do %>
+            <i class="bi bi-file-earmark-excel"></i>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h5 class="mb-0 fw-bold text-primary">
+        <i class="bi bi-receipt-cutoff me-1"></i>
+        <%= @month.strftime("%B %Y") %><% if @agency %> — <%= @agency %><% end %>
+      </h5>
+    </div>
+
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Employee</th>
+              <th class="text-end">SSS</th>
+              <th class="text-end">PhilHealth</th>
+              <th class="text-end">Pag-IBIG</th>
+              <th class="text-end pe-3">Total</th>
+            </tr>
+          </thead>
+
+          <% if @rows.any? %>
+            <% @grouped.each do |company, rows| %>
+              <tbody class="company-group">
+                <tr class="table-light company-toggle" style="cursor: pointer;" title="Show/hide employees">
+                  <td colspan="5" class="fw-bold ps-3">
+                    <i class="bi bi-chevron-down me-1 text-primary toggle-chevron"></i>
+                    <i class="bi bi-building me-1 text-primary"></i><%= company %>
+                    <span class="text-muted small fw-normal ms-1">(<%= rows.size %>)</span>
+                  </td>
+                </tr>
+                <% rows.each do |row| %>
+                  <% e = row[:employee] %>
+                  <tr class="company-detail">
+                    <td class="ps-4">
+                      <%= link_to e.name, employee_path(e), class: "text-decoration-none" %>
+                      <div class="text-muted small">
+                        <% ids = [ e.sss_number.presence && "SSS #{e.sss_number}",
+                                   e.philhealth_number.presence && "PHIC #{e.philhealth_number}",
+                                   e.pagibig_number.presence && "HDMF #{e.pagibig_number}" ].compact %>
+                        <%= ids.any? ? ids.join(" · ") : "No gov. IDs on file" %>
+                      </div>
+                    </td>
+                    <td class="text-end"><%= number_to_currency(row[:sss], unit: "₱") %></td>
+                    <td class="text-end"><%= number_to_currency(row[:phic], unit: "₱") %></td>
+                    <td class="text-end"><%= number_to_currency(row[:hdmf], unit: "₱") %></td>
+                    <td class="text-end pe-3 fw-bold text-success"><%= number_to_currency(row[:total], unit: "₱") %></td>
+                  </tr>
+                <% end %>
+                <tr class="border-bottom">
+                  <td class="text-end fst-italic text-muted small">Subtotal (<%= rows.size %>)</td>
+                  <td class="text-end fw-semibold"><%= number_to_currency(rows.sum { |r| r[:sss] }, unit: "₱") %></td>
+                  <td class="text-end fw-semibold"><%= number_to_currency(rows.sum { |r| r[:phic] }, unit: "₱") %></td>
+                  <td class="text-end fw-semibold"><%= number_to_currency(rows.sum { |r| r[:hdmf] }, unit: "₱") %></td>
+                  <td class="text-end pe-3 fw-semibold text-success"><%= number_to_currency(rows.sum { |r| r[:total] }, unit: "₱") %></td>
+                </tr>
+              </tbody>
+            <% end %>
+          <% else %>
+            <tbody>
+              <tr><td colspan="5" class="text-center text-muted py-5">
+                <%= empty_state "No statutory contributions found for this period.", icon: "bank" %>
+              </td></tr>
+            </tbody>
+          <% end %>
+
+          <% if @rows.any? %>
+            <tfoot class="table-light">
+              <tr class="fw-bold">
+                <td class="text-end">TOTAL (<%= @rows.size %> employees)</td>
+                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:sss] }, unit: "₱") %></td>
+                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:phic] }, unit: "₱") %></td>
+                <td class="text-end"><%= number_to_currency(@rows.sum { |r| r[:hdmf] }, unit: "₱") %></td>
+                <td class="text-end pe-3 text-success"><%= number_to_currency(@rows.sum { |r| r[:total] }, unit: "₱") %></td>
+              </tr>
+            </tfoot>
+          <% end %>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <p class="text-muted small mt-2 mb-0">
+    <i class="bi bi-info-circle me-1"></i>
+    Amounts shown are <strong>employee contributions</strong> withheld from payroll. Employer
+    counterpart shares are not yet tracked and must be added per the current contribution schedules.
+  </p>
+</div>
+
+<%# Self-contained per-company collapse — mirrors the 13th-month report. Plain DOM,
+    no Stimulus/Turbo dependency; collapsing keeps each company's header + subtotal. %>
+<script>
+  (function () {
+    document.querySelectorAll(".company-toggle").forEach(function (header) {
+      header.addEventListener("click", function () {
+        var group = header.closest("tbody");
+        var collapsed = group.classList.toggle("is-collapsed");
+        group.querySelectorAll(".company-detail").forEach(function (row) {
+          row.classList.toggle("d-none", collapsed);
+        });
+        var chevron = header.querySelector(".toggle-chevron");
+        if (chevron) {
+          chevron.classList.toggle("bi-chevron-down", !collapsed);
+          chevron.classList.toggle("bi-chevron-right", collapsed);
+        }
+      });
+    });
+  })();
+</script>

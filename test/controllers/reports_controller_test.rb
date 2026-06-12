@@ -49,4 +49,36 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "13th Month Pay — 2026", response.body
   end
+
+  test "should get remittance report" do
+    get remittance_report_url(month: "2026-05")
+    assert_response :success
+    assert_match "Statutory Remittance", response.body
+  end
+
+  test "remittance report tolerates an invalid month param" do
+    get remittance_report_url(month: "not-a-month")
+    assert_response :success
+  end
+
+  test "remittance report lists an employee's statutory contributions" do
+    emp = employees(:one)
+    payroll = emp.payrolls.create!(
+      start_date: Date.new(2026, 5, 1), end_date: Date.new(2026, 5, 15),
+      gross_pay: 10_000, net_pay: 10_000, status: "draft"
+    )
+    payroll.payroll_deductions.create!(category: :statutory, label: "SSS", note: "SSS", amount: 450)
+    payroll.payroll_deductions.create!(category: :statutory, label: "PHIC", note: "PHIC", amount: 250)
+
+    get remittance_report_url(month: "2026-05")
+    assert_response :success
+    assert_match emp.name, response.body
+  end
+
+  test "remittance report exports xlsx" do
+    get remittance_report_url(month: "2026-05", format: :xlsx)
+    assert_response :success
+    assert_equal "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                 response.media_type
+  end
 end
