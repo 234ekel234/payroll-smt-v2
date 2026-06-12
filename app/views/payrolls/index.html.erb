@@ -42,23 +42,23 @@
               <%= f.date_field :end_date, value: @end_date, class: "form-control shadow-sm" %>
             </div>
 
-            <%# 2. STATUTORY SWITCHES %>
+            <%# 2. STATUTORY — set on the Deductions Worksheet, passed in as params %>
+            <% sss = params[:apply_sss] != "0" %>
+            <% ph  = params[:apply_ph]  != "0" %>
+            <% pi  = params[:apply_pi]  != "0" %>
+            <%= hidden_field_tag :apply_sss, sss ? "1" : "0" %>
+            <%= hidden_field_tag :apply_ph,  ph  ? "1" : "0" %>
+            <%= hidden_field_tag :apply_pi,  pi  ? "1" : "0" %>
             <div class="col-md-6 border-start ps-4">
-              <label class="form-label fw-bold small text-uppercase text-primary"><i class="bi bi-bank"></i> Statutory Contributions</label>
-              <div class="d-flex flex-wrap gap-3 mt-1">
-                <div class="form-check form-switch">
-                  <%= f.check_box :apply_sss, { class: "form-check-input", checked: true }, "1", "0" %>
-                  <%= f.label :apply_sss, "SSS", class: "form-check-label fw-bold" %>
-                </div>
-                <div class="form-check form-switch">
-                  <%= f.check_box :apply_ph, { class: "form-check-input", checked: true }, "1", "0" %>
-                  <%= f.label :apply_ph, "PhilHealth", class: "form-check-label fw-bold" %>
-                </div>
-                <div class="form-check form-switch">
-                  <%= f.check_box :apply_pi, { class: "form-check-input", checked: true }, "1", "0" %>
-                  <%= f.label :apply_pi, "Pag-IBIG", class: "form-check-label fw-bold" %>
-                </div>
+              <label class="form-label fw-bold small text-uppercase text-primary"><i class="bi bi-bank me-1"></i> Statutory Contributions</label>
+              <div class="d-flex flex-wrap gap-2 mt-1">
+                <%= content_tag(:span, "SSS",        class: "badge rounded-pill #{sss ? 'bg-success' : 'bg-secondary'}") %>
+                <%= content_tag(:span, "PhilHealth", class: "badge rounded-pill #{ph  ? 'bg-success' : 'bg-secondary'}") %>
+                <%= content_tag(:span, "Pag-IBIG",   class: "badge rounded-pill #{pi  ? 'bg-success' : 'bg-secondary'}") %>
               </div>
+              <p class="text-muted small mt-1 mb-0">
+                Set on the <%= link_to "Deductions Worksheet", deductions_worksheet_path(start_date: params[:start_date], end_date: params[:end_date], apply_sss: sss ? "1" : "0", apply_ph: ph ? "1" : "0", apply_pi: pi ? "1" : "0") %>.
+              </p>
             </div>
 
             <%# 3. STANDARD DEDUCTIONS WITH CUSTOM INPUTS %>

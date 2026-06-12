@@ -10,7 +10,7 @@
         <i class="bi bi-x-circle me-1"></i> Reset One-offs
       <% end %>
     <% end %>
-    <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date), class: "btn btn-success" do %>
+    <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date, apply_sss: @apply_sss ? "1" : "0", apply_ph: @apply_ph ? "1" : "0", apply_pi: @apply_pi ? "1" : "0"), class: "btn btn-success" do %>
       <i class="bi bi-gear me-1"></i> Proceed to Generate
     <% end %>
   <% end %>
@@ -26,12 +26,34 @@
           <label class="form-label small fw-bold mb-1">End date</label>
           <%= date_field_tag :end_date, @end_date, class: "form-control form-control-sm" %>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-3">
           <label class="form-label small fw-bold mb-1">Companies <span class="text-muted fw-normal">(none = all)</span></label>
           <%= select_tag "companies[]", options_for_select(@companies_list, @selected_companies),
                 multiple: true, class: "form-select form-select-sm", size: 1 %>
         </div>
-        <div class="col-md-2">
+        <div class="col-md-3">
+          <label class="form-label small fw-bold mb-1">
+            <i class="bi bi-bank me-1 text-primary"></i>Gov. deductions
+          </label>
+          <div class="d-flex gap-3">
+            <div class="form-check form-switch mb-0">
+              <input type="hidden" name="apply_sss" value="0">
+              <%= check_box_tag :apply_sss, "1", @apply_sss, class: "form-check-input" %>
+              <%= label_tag :apply_sss, "SSS", class: "form-check-label fw-semibold" %>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input type="hidden" name="apply_ph" value="0">
+              <%= check_box_tag :apply_ph, "1", @apply_ph, class: "form-check-input" %>
+              <%= label_tag :apply_ph, "PhilHealth", class: "form-check-label fw-semibold" %>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input type="hidden" name="apply_pi" value="0">
+              <%= check_box_tag :apply_pi, "1", @apply_pi, class: "form-check-input" %>
+              <%= label_tag :apply_pi, "Pag-IBIG", class: "form-check-label fw-semibold" %>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-1">
           <%= submit_tag "Preview", class: "btn btn-sm btn-primary" %>
         </div>
       <% end %>
@@ -41,8 +63,11 @@
   <div class="alert alert-info small">
     <i class="bi bi-info-circle me-1"></i>
     Fixed amounts (standing deductions, one-offs, cash-advance installments) are shown exactly.
-    <strong>Percentage and statutory (SSS / PHIC / Pag-IBIG)</strong> deductions depend on gross pay,
-    so they're computed when payroll is generated — not previewable here.
+    Gov. contributions are computed from brackets at generation — amounts shown below are estimates.
+    <span class="ms-2 fw-semibold">
+      Will apply:
+      <%= [ (@apply_sss ? "SSS" : nil), (@apply_ph ? "PhilHealth" : nil), (@apply_pi ? "Pag-IBIG" : nil) ].compact.join(", ").presence || "none" %>
+    </span>
   </div>
 
   <% if @rows.any? %>
