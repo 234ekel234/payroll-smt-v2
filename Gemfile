@@ -75,6 +75,6 @@ group :test do
   gem "capybara"
   gem "selenium-webdriver"
   # Minitest 6 is incompatible with Rails 8.1's test-unit line filtering
-  gem "minitest", "~> 5.25"
+  gem "minitest", "~> 6.0"
 end
 
