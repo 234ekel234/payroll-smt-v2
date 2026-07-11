@@ -55,6 +55,17 @@
           <td style="padding: 10px 0;">TOTAL DEDUCTIONS:</td>
           <td align="right"><%= number_to_currency(payroll.total_deductions, unit: "") %></td>
         </tr>
+
+        <% if payroll.reimbursement_line_items.any? %>
+          <tr><td colspan="2" style="padding: 10px 0 4px;"><strong>ADD (REIMBURSEMENTS):</strong></td></tr>
+          <% payroll.reimbursement_line_items.each do |r| %>
+            <tr><td><%= r.label.to_s.upcase %>:</td><td align="right"><%= number_to_currency(r.amount, unit: "") %></td></tr>
+          <% end %>
+          <tr style="border-top: 1px solid #333; font-weight: bold;">
+            <td style="padding: 10px 0;">TOTAL REIMBURSEMENTS:</td>
+            <td align="right"><%= number_to_currency(payroll.total_reimbursements, unit: "") %></td>
+          </tr>
+        <% end %>
       </table>
     </div>
   </div>

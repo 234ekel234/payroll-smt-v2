@@ -29,10 +29,23 @@ class Payroll < ApplicationRecord
 
   # --- DEDUCTION READS (Phase 4: sourced from line items, not columns) ---
 
-  # Non-zero line items in display order — drives dynamic payslip rendering.
+  # Non-zero deduction line items in display order — drives dynamic payslip
+  # rendering. Reimbursements are additions (not deductions) and are surfaced
+  # separately via reimbursement_line_items.
   def deduction_line_items
-    payroll_deductions.reject { |pd| pd.amount.to_f.zero? }
+    payroll_deductions.reject { |pd| pd.amount.to_f.zero? || pd.reimbursement? }
                       .sort_by { |pd| [ pd.position.to_i, pd.id.to_i ] }
+  end
+
+  # Non-zero reimbursement line items (additions to pay), in display order.
+  def reimbursement_line_items
+    payroll_deductions.select { |pd| pd.reimbursement? && pd.amount.to_f.nonzero? }
+                      .sort_by { |pd| [ pd.position.to_i, pd.id.to_i ] }
+  end
+
+  # Total reimbursements (additions) applied to this payroll.
+  def total_reimbursements
+    deductions_in(:reimbursement)
   end
 
   # Sum of line items across the given categories (symbols).
@@ -63,6 +76,24 @@ class Payroll < ApplicationRecord
   def groceries_deduction; deduction_amount("Groceries");    end
   def late_ut_amount;      deduction_amount("Late / UT");    end
   def overpayment;         deduction_amount("Overpayment");  end
+
+  # --- TARDINESS (DISPLAY-ONLY) ---
+  # Pay is minute-based, so lateness is ALREADY reflected in basic_pay (a late
+  # clock-in simply logs fewer paid minutes). These helpers surface the tardiness
+  # for transparency on the payslip — they are NOT an additional deduction.
+
+  # Total late minutes across the period's daily time records.
+  def late_minutes_total
+    daily_time_records.sum(:late_minutes)
+  end
+
+  # Peso value of the tardiness, using the same 8-hour/day basis as pay generation
+  # (basic_rate ÷ 8 hrs ÷ 60 min). Pass a precomputed minute count to avoid a
+  # second query when the caller already has it.
+  def late_pay_equivalent(minutes = late_minutes_total)
+    per_minute = daily_rate.to_f / 8.0 / 60.0
+    (minutes.to_i * per_minute).round(2)
+  end
 
   # --- CORE LOGIC ---
 
@@ -124,11 +155,12 @@ class Payroll < ApplicationRecord
   # applied to THIS payroll are re-created (destroy_all wiped them) and re-marked.
   def apply_pending_deductions
     PendingDeduction.for_payroll_application(self).where(employee_id: employee_id).find_each do |pd|
+      is_reimbursement = pd.reimbursement?
       payroll_deductions.create!(
         amount: pd.amount,
-        category: :standard,
+        category: is_reimbursement ? :reimbursement : :standard,
         label: pd.description,
-        note: "Pending Deduction"
+        note: is_reimbursement ? "Reimbursement" : "Pending Deduction"
       )
       pd.update!(status: :applied, payroll: self)
     end
@@ -161,11 +193,18 @@ class Payroll < ApplicationRecord
   def calculate_final_amounts!
     tag_untagged_as_standard!
 
-    total = payroll_deductions.reload.sum(:amount).round(2)
+    lines = payroll_deductions.reload
+    reimbursement_cat = PayrollDeduction.categories[:reimbursement]
+    deductions_total    = lines.where.not(category: reimbursement_cat).sum(:amount).round(2)
+    reimbursements_total = lines.where(category: reimbursement_cat).sum(:amount).round(2)
+
+    # Reimbursements are added AFTER the zero-floor so a refund is always paid,
+    # even when deductions have zeroed out the salary.
+    net = ([ (gross_pay.to_f - deductions_total), 0 ].max + reimbursements_total).round(2)
 
     update_columns(
-      total_deductions: total,
-      net_pay: [ (gross_pay.to_f - total), 0 ].max.round(2)
+      total_deductions: deductions_total,
+      net_pay: net
     )
   end
 

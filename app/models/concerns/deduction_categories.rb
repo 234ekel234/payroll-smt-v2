@@ -8,7 +8,8 @@ module DeductionCategories
     cash_advance: 2,     # Cash advances
     goods: 3,            # Rice, materials, groceries
     adjustment: 4,       # Late / undertime, overpayment
-    standard: 5          # Generic manual master deductions (default)
+    standard: 5,         # Generic manual master deductions (default)
+    reimbursement: 6     # Additions to pay (refunds) — NOT a deduction; added at net
   }.freeze
 
   # Identifies which statutory contribution a record represents.

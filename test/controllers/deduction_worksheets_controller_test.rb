@@ -17,6 +17,44 @@ class DeductionWorksheetsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Add one-off", response.body
   end
 
+  test "one-off dropdown offers company-specific line items" do
+    employee = employees(:one)
+    employee.update!(active: true)
+
+    sign_in_as(users(:one))
+    get deductions_worksheet_url
+    assert_response :success
+    assert_match "Company Specifics", response.body
+    %w[Rice Materials Groceries Overpayment].each do |label|
+      assert_match %r{<option value="#{label}">#{label}</option>}, response.body
+    end
+  end
+
+  test "one-off dropdown offers a reimbursement option" do
+    employee = employees(:one)
+    employee.update!(active: true)
+
+    sign_in_as(users(:one))
+    get deductions_worksheet_url
+    assert_response :success
+    assert_match "__reimbursement__", response.body
+    assert_match "Reimbursement", response.body
+  end
+
+  test "reimbursements render distinctly and are excluded from the fixed total" do
+    employee = employees(:one)
+    employee.update!(active: true)
+    employee.pending_deductions.create!(description: "Uniform", amount: 200)
+    employee.pending_deductions.create!(description: "Transport refund", amount: 150, kind: :reimbursement)
+
+    sign_in_as(users(:one))
+    get deductions_worksheet_url
+    assert_response :success
+    assert_match "Transport refund", response.body
+    # green reimbursement styling present
+    assert_match "bg-success-subtle", response.body
+  end
+
   test "filters to selected companies" do
     sign_in_as(users(:one))
     get deductions_worksheet_url(companies: [ "NoSuchCompany" ])

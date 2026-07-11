@@ -63,6 +63,15 @@
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Night Diff</small>
           <h5 class="mb-0 fw-bold"><%= @slice_nd_mins / 60 %>h <%= @slice_nd_mins % 60 %>m</h5>
         </div>
+        <div class="col border-start">
+          <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Late</small>
+          <h5 class="mb-0 fw-bold <%= @late_mins.to_i.positive? ? "text-warning" : "" %>"><%= @late_mins / 60 %>h <%= @late_mins % 60 %>m</h5>
+          <% if @late_mins.to_i.positive? %>
+            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Already reflected in Basic Pay — shown for reference, not deducted again">
+              ≈ <%= number_to_currency(@payroll.late_pay_equivalent(@late_mins), unit: "₱") %>
+            </small>
+          <% end %>
+        </div>
       </div>
 
       <div class="row g-5">
@@ -142,6 +151,22 @@
             <span>TOTAL DEDUCTIONS</span>
             <span>- <%= number_to_currency(@payroll.total_deductions || 0, unit: "₱") %></span>
           </div>
+
+          <%# --- REIMBURSEMENTS (additions to pay) --- %>
+          <% reimbursements = @payroll.reimbursement_line_items %>
+          <% if reimbursements.any? %>
+            <h6 class="fw-bold border-bottom pb-2 text-uppercase small text-muted mt-4">Reimbursements</h6>
+            <% reimbursements.each do |r| %>
+              <div class="d-flex justify-content-between mb-2">
+                <span class="small fw-bold text-dark"><%= r.label.presence || "Reimbursement" %></span>
+                <span class="text-success small fw-semibold">+ <%= number_to_currency(r.amount || 0, unit: "₱") %></span>
+              </div>
+            <% end %>
+            <div class="d-flex justify-content-between fw-bold pt-2 border-top mt-3 text-success p-2">
+              <span>TOTAL REIMBURSEMENTS</span>
+              <span>+ <%= number_to_currency(@payroll.total_reimbursements, unit: "₱") %></span>
+            </div>
+          <% end %>
         </div>
       </div>
 

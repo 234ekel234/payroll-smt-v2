@@ -12,6 +12,16 @@ class PendingDeductionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "staff can add a reimbursement (kind) via the same endpoint" do
+    sign_in_as(users(:hr))
+    assert_difference "PendingDeduction.count", 1 do
+      post pending_deductions_url, params: { pending_deduction: {
+        employee_id: @employee.id, description: "Transport refund", amount: 150, kind: "reimbursement"
+      } }
+    end
+    assert PendingDeduction.last.reimbursement?
+  end
+
   test "viewer cannot add a pending deduction" do
     sign_in_as(users(:two))
     assert_no_difference "PendingDeduction.count" do

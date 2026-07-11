@@ -74,10 +74,11 @@
                     <% if row[:items].any? %>
                       <div class="d-flex flex-wrap gap-2">
                         <% row[:items].each do |item| %>
-                          <span class="badge rounded-pill border bg-light text-dark fw-normal d-inline-flex align-items-center">
+                          <span class="badge rounded-pill border fw-normal d-inline-flex align-items-center <%= item[:reimbursement] ? "bg-success-subtle text-success-emphasis border-success-subtle" : "bg-light text-dark" %>">
+                            <% if item[:reimbursement] %><i class="bi bi-plus-circle me-1"></i><% end %>
                             <%= item[:label] %>
                             <% if item[:amount] %>
-                              · <span class="fw-semibold ms-1"><%= number_to_currency(item[:amount], unit: "₱") %></span>
+                              · <span class="fw-semibold ms-1"><%= item[:reimbursement] ? "+ " : "" %><%= number_to_currency(item[:amount], unit: "₱") %></span>
                             <% else %>
                               · <span class="text-muted fst-italic ms-1"><%= item[:note] %></span>
                             <% end %>
@@ -126,6 +127,7 @@
                     <td class="pe-3">
                       <%= form_with url: pending_deductions_path, method: :post, class: "d-flex gap-1" do %>
                         <%= hidden_field_tag "pending_deduction[employee_id]", emp.id %>
+                        <%= hidden_field_tag "pending_deduction[kind]", "deduction", class: "ws-kind" %>
                         <select name="pending_deduction[description]" class="form-select form-select-sm ws-catalog-select" required>
                           <option value="">— pick or type —</option>
                           <% @catalog_deductions.each do |d| %>
@@ -133,7 +135,15 @@
                               <%= d.name %><%= d.fixed? ? " (₱#{number_with_precision(d.amount, precision: 2, strip_insignificant_zeros: true)})" : " (#{d.amount}% of gross)" %>
                             </option>
                           <% end %>
+                          <% if @company_specifics.any? %>
+                            <optgroup label="Company Specifics">
+                              <% @company_specifics.each do |label| %>
+                                <option value="<%= label %>"><%= label %></option>
+                              <% end %>
+                            </optgroup>
+                          <% end %>
                           <option value="__custom__">✏ Custom…</option>
+                          <option value="__reimbursement__">＋ Reimbursement…</option>
                         </select>
                         <input type="text" name="pending_deduction[description]" class="form-control form-control-sm ws-custom-desc d-none" placeholder="Description" />
                         <%= number_field_tag "pending_deduction[amount]", nil, step: :any, min: 0, class: "form-control form-control-sm ws-amount", style: "width: 90px;", placeholder: "₱", required: true %>
@@ -167,22 +177,29 @@
   <% end %>
 </div>
 
-<%# Self-contained: catalog select auto-fills the amount, Custom option shows a text input. %>
+<%# Self-contained: catalog select auto-fills the amount. "Custom…" and %>
+<%# "＋ Reimbursement…" both switch to free-text; reimbursement also flags kind. %>
 <script>
   (function () {
     document.querySelectorAll(".ws-catalog-select").forEach(function (sel) {
       var form   = sel.closest("form");
       var custom = form.querySelector(".ws-custom-desc");
       var amt    = form.querySelector(".ws-amount");
+      var kind   = form.querySelector(".ws-kind");
 
       sel.addEventListener("change", function () {
         var opt = sel.options[sel.selectedIndex];
-        if (opt.value === "__custom__") {
-          // Switch to free-text mode: disable the select name so only the text
-          // input submits, show the text input.
+        var freeText = opt.value === "__custom__" || opt.value === "__reimbursement__";
+
+        // Reimbursement is an addition to pay; everything else is a deduction.
+        kind.value = opt.value === "__reimbursement__" ? "reimbursement" : "deduction";
+
+        if (freeText) {
+          // Free-text mode: only the text input submits the description.
           sel.removeAttribute("name");
           custom.setAttribute("name", "pending_deduction[description]");
           custom.classList.remove("d-none");
+          custom.placeholder = opt.value === "__reimbursement__" ? "Reimbursement reason" : "Description";
           custom.focus();
           amt.value = "";
         } else {
@@ -192,8 +209,7 @@
           custom.classList.add("d-none");
           custom.value = "";
           // Auto-fill amount if the catalog item has a fixed amount.
-          if (opt.dataset.amount) amt.value = opt.dataset.amount;
-          else amt.value = "";
+          amt.value = opt.dataset.amount ? opt.dataset.amount : "";
         }
       });
     });

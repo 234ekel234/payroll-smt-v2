@@ -50,4 +50,60 @@ class PayrollTest < ActiveSupport::TestCase
 
     assert_equal 0.0, @payroll.net_pay.to_f
   end
+
+  # --- Tardiness (display-only) ---
+
+  test "late_pay_equivalent uses the 8h/day per-minute basis" do
+    payroll = Payroll.new(daily_rate: 480) # ₱480 / 8h / 60m = ₱1.00 per minute
+    assert_equal 30.0, payroll.late_pay_equivalent(30)
+    assert_equal 0.0,  payroll.late_pay_equivalent(0)
+  end
+
+  test "late_minutes_total sums late minutes across the period's DTRs" do
+    payroll = payrolls(:one)
+    dtr = payroll.employee.daily_time_records.create!(
+      date: payroll.start_date, clock_in: "2026-01-08 08:00", clock_out: "2026-01-08 17:00"
+    )
+    dtr.update_column(:late_minutes, 25) # bypass slicer recompute for a deterministic value
+
+    assert_equal 25, payroll.reload.late_minutes_total
+    assert_equal payroll.late_pay_equivalent(25), payroll.late_pay_equivalent
+  end
+
+  # --- Reimbursements (additions to pay) ---
+
+  test "reimbursement pending applies as an addition and increases net pay" do
+    payroll = payrolls(:one)
+    payroll.update!(gross_pay: 1000)
+    payroll.payroll_deductions.destroy_all
+    payroll.employee.pending_deductions.destroy_all
+    payroll.employee.pending_deductions.create!(description: "Uniform", amount: 200)
+    payroll.employee.pending_deductions.create!(description: "Transport refund", amount: 150, kind: :reimbursement)
+
+    payroll.apply_pending_deductions
+    payroll.calculate_final_amounts!
+    payroll.reload
+
+    assert_equal 200.0, payroll.total_deductions.to_f,     "reimbursement must be excluded from deductions"
+    assert_equal 150.0, payroll.total_reimbursements.to_f
+    assert_equal 950.0, payroll.net_pay.to_f,              "net = 1000 - 200 + 150"
+    assert_equal [ "Transport refund" ], payroll.reimbursement_line_items.map(&:label)
+    assert_not_includes payroll.deduction_line_items.map(&:label), "Transport refund"
+  end
+
+  test "reimbursement is still paid when deductions zero out the salary" do
+    payroll = payrolls(:one)
+    payroll.update!(gross_pay: 100)
+    payroll.payroll_deductions.destroy_all
+    payroll.employee.pending_deductions.destroy_all
+    payroll.employee.pending_deductions.create!(description: "Big loan", amount: 500)
+    payroll.employee.pending_deductions.create!(description: "Medical refund", amount: 80, kind: :reimbursement)
+
+    payroll.apply_pending_deductions
+    payroll.calculate_final_amounts!
+    payroll.reload
+
+    # max(100 - 500, 0) + 80
+    assert_equal 80.0, payroll.net_pay.to_f
+  end
 end

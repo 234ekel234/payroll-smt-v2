@@ -37,6 +37,6 @@ class PendingDeductionsController < ApplicationController
   end
 
   def pending_deduction_params
-    params.require(:pending_deduction).permit(:employee_id, :description, :amount, :notes)
+    params.require(:pending_deduction).permit(:employee_id, :description, :amount, :notes, :kind)
   end
 end
