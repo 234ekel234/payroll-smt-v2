@@ -1,0 +1,55 @@
+<% content_for :title, "Payment Methods" %>
+
+<div class="container mt-4">
+  <%= page_header "Payment Methods", subtitle: "How employees are paid. Drives the employee form, payroll filters, and payslip batching.", icon: "wallet2" do %>
+    <% if can_manage_settings? %>
+      <%= link_to new_payment_method_path, class: "btn btn-primary" do %>
+        <i class="bi bi-plus-lg me-1"></i> Add Payment Method
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <% if @payment_methods.any? %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-3">Method</th>
+                <th>Key</th>
+                <th class="text-end">In use</th>
+                <th class="text-center">Status</th>
+                <th class="text-end pe-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @payment_methods.each do |pm| %>
+                <tr<%= ' class=table-secondary'.html_safe unless pm.active %>>
+                  <td class="ps-3 fw-semibold">
+                    <i class="bi bi-<%= pm.icon %> me-2 <%= pm.color %>"></i><%= pm.label %>
+                  </td>
+                  <td><code class="small text-muted"><%= pm.key %></code></td>
+                  <td class="text-end"><%= pm.employees_count.zero? ? "—" : pluralize(pm.employees_count, "employee") %></td>
+                  <td class="text-center">
+                    <%= pm.active ? pill("Active", "success") : pill("Inactive", "secondary") %>
+                  </td>
+                  <td class="text-end pe-3">
+                    <% if can_manage_settings? %>
+                      <%= link_to "Edit", edit_payment_method_path(pm), class: "btn btn-sm btn-outline-primary" %>
+                      <%= button_to "Delete", payment_method_path(pm), method: :delete,
+                            class: "btn btn-sm btn-outline-danger", form: { class: "d-inline" },
+                            data: { turbo_confirm: "Delete #{pm.label}?" } %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <%= empty_state "No payment methods yet.", icon: "wallet" %>
+      <% end %>
+    </div>
+  </div>
+</div>

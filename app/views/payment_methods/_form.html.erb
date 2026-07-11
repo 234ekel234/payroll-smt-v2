@@ -1,0 +1,53 @@
+<%= form_with(model: payment_method, local: true) do |form| %>
+  <% if payment_method.errors.any? %>
+    <div class="alert alert-danger">
+      <h4 class="h6"><%= pluralize(payment_method.errors.count, "error") %> prevented saving:</h4>
+      <ul class="mb-0">
+        <% payment_method.errors.full_messages.each do |msg| %>
+          <li><%= msg %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="row g-3">
+    <div class="col-md-6">
+      <%= form.label :label, "Name", class: "form-label" %>
+      <%= form.text_field :label, class: "form-control", placeholder: "e.g., PNB, GCash, Check" %>
+      <% if payment_method.persisted? %>
+        <div class="form-text">Stored key: <code><%= payment_method.key %></code> (fixed once created).</div>
+      <% end %>
+    </div>
+
+    <div class="col-md-3">
+      <%= form.label :icon, "Icon", class: "form-label" %>
+      <%= form.text_field :icon, class: "form-control", placeholder: PaymentMethod::DEFAULT_ICON %>
+      <div class="form-text">A <a href="https://icons.getbootstrap.com" target="_blank" rel="noopener">Bootstrap icon</a> name (without <code>bi-</code>). Optional.</div>
+    </div>
+
+    <div class="col-md-3">
+      <%= form.label :color, "Color", class: "form-label" %>
+      <%= form.select :color,
+            [ "text-muted", "text-primary", "text-success", "text-info", "text-warning", "text-danger", "text-dark" ].map { |c| [ c.sub("text-", "").titleize, c ] },
+            { include_blank: "Default" }, class: "form-select" %>
+      <div class="form-text">Optional.</div>
+    </div>
+
+    <div class="col-md-3">
+      <%= form.label :position, "Sort order", class: "form-label" %>
+      <%= form.number_field :position, min: 0, class: "form-control" %>
+    </div>
+
+    <div class="col-md-9 d-flex align-items-end">
+      <div class="form-check form-switch">
+        <%= form.check_box :active, class: "form-check-input" %>
+        <%= form.label :active, "Active (available for selection)", class: "form-check-label" %>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <%= form.submit class: "btn btn-primary" %>
+    <%= link_to "Cancel", payment_methods_path, class: "btn btn-secondary" %>
+  </div>
+<% end %>

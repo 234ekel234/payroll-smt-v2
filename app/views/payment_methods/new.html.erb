@@ -1,0 +1,10 @@
+<% content_for :title, "New Payment Method" %>
+
+<div class="container mt-4">
+  <%= page_header "New Payment Method", icon: "wallet2" %>
+  <div class="card">
+    <div class="card-body">
+      <%= render "form", payment_method: @payment_method %>
+    </div>
+  </div>
+</div>

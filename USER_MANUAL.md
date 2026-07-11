@@ -38,8 +38,10 @@ Supported companies: A&W, DJWA Enterprises and Home, JustWin, Master Cement Trad
    - Select a **Group Shift Template** from the dropdown. This is the recommended approach. The template's times take priority over the individual fields below.
    - Alternatively, enter **Individual Times** (shift start/end, break start/end, schedule name) if the employee is not on a shared template.
 5. Select **Work Days** — tick each day the employee is expected to work. Rest days are computed automatically from the remaining days.
-6. Choose a **Payment Method** (e.g. Cash or Landbank ATM). This drives the payment-method filter and batching on payroll exports, and the icon shown on employee/payroll lists.
+6. Choose a **Payment Method** (e.g. Cash or Landbank ATM — the list is managed under *Settings → Payment Methods*). This drives the payment-method filter and batching on payroll exports, and the icon shown on employee/payroll lists.
 7. Click **Save Employee**.
+
+> **Managing payment methods (admin):** Go to **Settings → Payment Methods** to add or edit methods. Enter a **Name** (required) and, optionally, a Bootstrap **icon** name and a **color**; leave those blank for sensible defaults. New methods appear immediately in the employee form and the payroll filter/batching. A method that any employee is still using cannot be deleted — reassign those employees or mark the method inactive first.
 
 ### Editing and Deactivating
 

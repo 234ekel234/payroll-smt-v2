@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_11_074157) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_11_094842) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -166,6 +166,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_11_074157) do
     t.boolean "overtime"
     t.boolean "rest_day"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "payment_methods", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.string "color", default: "text-muted"
+    t.datetime "created_at", null: false
+    t.string "icon", default: "wallet2"
+    t.string "key", null: false
+    t.string "label", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_payment_methods_on_key", unique: true
   end
 
   create_table "payroll_deductions", force: :cascade do |t|

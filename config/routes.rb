@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   end
   resources :shifts
   resources :leave_types
+  resources :payment_methods
   resources :pay_multipliers
   resources :holidays
   root "dashboard#index"

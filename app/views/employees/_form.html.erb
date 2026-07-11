@@ -147,7 +147,7 @@
   <div class="mb-4">
     <%= f.label :payment_method, "Payment Method", class: "form-label fw-bold" %>
     <%= f.select :payment_method,
-          Employee::PAYMENT_METHODS.map { |value, meta| [ meta[:label], value ] },
+          PaymentMethod.active.ordered.map { |pm| [ pm.label, pm.key ] },
           {}, { class: "form-select" } %>
   </div>
 

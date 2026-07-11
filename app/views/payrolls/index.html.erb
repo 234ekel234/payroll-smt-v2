@@ -63,7 +63,7 @@
                 <div class="col-md-4">
                   <label class="form-label fw-bold small text-uppercase text-primary mb-2 d-block">Payment Method</label>
                   <div class="p-3 border rounded bg-white shadow-sm">
-                    <%= f.select :payment_method, [ [ "All Employees", "" ] ] + Employee::PAYMENT_METHODS.map { |value, meta| [ meta[:label], value ] }, { selected: params[:payment_method] }, { class: "form-select form-select-sm" } %>
+                    <%= f.select :payment_method, [ [ "All Employees", "" ] ] + PaymentMethod.active.ordered.map { |pm| [ pm.label, pm.key ] }, { selected: params[:payment_method] }, { class: "form-select form-select-sm" } %>
                   </div>
                 </div>
               </div>
@@ -101,7 +101,7 @@
 
         <div class="col-md-3">
           <label class="form-label fw-bold small text-muted text-uppercase mb-2">Payment Method</label>
-          <%= f.select :payment_method, [ [ "All Methods", "" ] ] + Employee::PAYMENT_METHODS.map { |value, meta| [ meta[:label], value ] }, { selected: params[:payment_method] }, { class: "form-select shadow-sm" } %>
+          <%= f.select :payment_method, [ [ "All Methods", "" ] ] + PaymentMethod.active.ordered.map { |pm| [ pm.label, pm.key ] }, { selected: params[:payment_method] }, { class: "form-select shadow-sm" } %>
         </div>
 
         <div class="col-md-3">

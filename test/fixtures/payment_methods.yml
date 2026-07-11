@@ -1,0 +1,15 @@
+cash:
+  key: cash
+  label: Cash
+  icon: cash-stack
+  color: text-muted
+  active: true
+  position: 0
+
+landbank_atm:
+  key: landbank_atm
+  label: Landbank ATM
+  icon: credit-card-2-front-fill
+  color: text-info
+  active: true
+  position: 1

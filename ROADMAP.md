@@ -104,7 +104,7 @@ Known gaps (from spec review):
 - [x] `CashAdvance` (principal, installment_amount, balance, status) + `CashAdvancePayment` ledger
 - [x] Auto-deducts one installment per payroll generation; balance decremented once (idempotent via the ledger), caps final installment at balance, marks `paid_off`
 - [x] Managed from the employee profile (progress bar, cancel to stop future installments)
-- _Note: deleting a processed payroll does not auto-refund installments (payrolls are normally re-generated, which is handled). Revisit if payroll deletion becomes common._
+- _Note: deleting a payroll refunds its collected installments back to the advance's balance and re-opens paid-off advances (`Payroll#refund_cash_advance_installments`), so both manual deletion and re-generation stay correct._
 
 ### 7. 13th Month Pay
 **Status:** ✅ Done
@@ -128,6 +128,8 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-07-11** — **Admin-managed payment methods**. Payment methods are now database records administered in-app (Settings → Payment Methods, admin-only writes) instead of a code constant. New `PaymentMethod` model (label, stable `key`, icon, color, active, position); `employees.payment_method` stores the key. Add form takes a name + optional icon/color; deleting a method in use is blocked with a message. Cash + Landbank ATM seeded. 9 tests; suite green (228).
+- **2026-07-11** — **Fix: deleting a payroll with cash-advance installments**. Previously raised a foreign-key violation (the `cash_advance_payments` ledger still referenced the payroll). `Payroll` now refunds each collected installment back to its advance's balance and re-opens paid-off advances on destroy, then clears the ledger — correct for both manual delete and re-generation.
 - **2026-07-11** — **Extensible payment methods**. Replaced the `employees.landbank_atm` boolean with a `payment_method` enum driven by a single source-of-truth constant (`Employee::PAYMENT_METHODS`, currently Cash + Landbank ATM). Adding a method is a one-line change that flows to the employee form, the payroll filter + bulk-print/summary batching, and the per-row icon. Migration backfills existing data and is reversible. Suite green (217 runs).
 - **2026-07-11** — **Reimbursements (additions to pay)**. One-off items that *add* to net instead of subtracting. New `kind` enum on `PendingDeduction` (deduction/reimbursement) and a `reimbursement` line-item category. Added at net **after** the zero-floor (always paid) and excluded from gross so SSS/statutory bases stay correct. Entered via a "+ Reimbursement…" option in the deductions-worksheet one-off dropdown **and** a Reimbursements section on the payroll edit form (rebuilt idempotently via `apply_reimbursements`). Shown on the HTML/PDF payslip, bulk print, and the Excel slip (new REIMBURSEMENT row after Night Diff; slip height 26→27; all 10 templates updated).
 - **2026-07-11** — **Worksheet company-specifics + display-only late summary**. The deductions-worksheet one-off dropdown now offers the fixed Company Specifics items (Cash Advance, Rice, Materials, Groceries, Overpayment) from `COLUMN_MAP`. The payslip gained a display-only **Late** summary (total late minutes + peso equivalent at `rate/8/60`) — reference only, never a second deduction since pay is minute-based.

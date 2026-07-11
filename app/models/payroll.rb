@@ -15,7 +15,14 @@ class Payroll < ApplicationRecord
            foreign_key: :payroll_id,
            dependent: :nullify
 
+  # Cash-advance installments collected on this payroll. On destroy we refund each
+  # installment to the advance's balance (see refund_cash_advance_installments)
+  # rather than silently dropping it, then clear the ledger rows so the FK to
+  # payrolls doesn't block the delete.
+  has_many :cash_advance_payments, dependent: :destroy
+
   before_destroy :reset_pending_deductions
+  before_destroy :refund_cash_advance_installments, prepend: true
 
   has_many :daily_time_records, ->(payroll) {
     where(date: payroll.start_date..payroll.end_date)
@@ -235,6 +242,21 @@ class Payroll < ApplicationRecord
   # dependent: :nullify on the association clears payroll_id; this handles status.
   def reset_pending_deductions
     applied_pending_deductions.update_all(status: PendingDeduction.statuses[:pending])
+  end
+
+  # Before the payroll (and its cash_advance_payments) are destroyed, add each
+  # collected installment back to its cash advance's balance and re-open any that
+  # had been fully paid off. This keeps balances correct on deletion and makes
+  # re-generation a wash (refund on delete, re-collect on recreate).
+  def refund_cash_advance_installments
+    cash_advance_payments.includes(:cash_advance).each do |payment|
+      advance = payment.cash_advance
+      next unless advance
+
+      advance.balance = (advance.balance.to_f + payment.amount.to_f).round(2)
+      advance.status = :active if advance.paid_off?
+      advance.save!
+    end
   end
 
   # Creates one categorized line item, linking the statutory master when relevant.

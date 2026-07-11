@@ -16,5 +16,7 @@ load Rails.root.join("db/seeds/gov_deductions.rb")
 load Rails.root.join("db/seeds/deductions.rb")
 # puts "Seeding leave types..."
 load Rails.root.join("db/seeds/leave_types.rb")
+puts "Seeding payment methods..."
+load Rails.root.join("db/seeds/payment_methods.rb")
 puts "Seeding PHARMACARE July attendance..."
 load Rails.root.join("db/seeds/pharmacare_july_attendance.rb")

@@ -70,6 +70,28 @@ class PayrollTest < ActiveSupport::TestCase
     assert_equal payroll.late_pay_equivalent(25), payroll.late_pay_equivalent
   end
 
+  # --- Cash-advance refund on destroy ---
+
+  test "destroying a payroll refunds its cash-advance installments and clears the ledger" do
+    ca = employees(:one).cash_advances.create!(principal: 1000, installment_amount: 400, balance: 600)
+    ca.payments.create!(payroll: @payroll, amount: 400)
+
+    assert_difference -> { CashAdvancePayment.count }, -1 do
+      @payroll.destroy # must not raise a foreign-key violation
+    end
+    assert_equal 1000.0, ca.reload.balance.to_f
+  end
+
+  test "destroying a payroll re-opens a cash advance that had been paid off" do
+    ca = employees(:one).cash_advances.create!(principal: 1000, installment_amount: 400, balance: 0, status: :paid_off)
+    ca.payments.create!(payroll: @payroll, amount: 400)
+
+    @payroll.destroy
+    ca.reload
+    assert_equal 400.0, ca.balance.to_f
+    assert ca.active?
+  end
+
   # --- Reimbursements (additions to pay) ---
 
   test "reimbursement pending applies as an addition and increases net pay" do
