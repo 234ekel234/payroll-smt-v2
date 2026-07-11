@@ -295,10 +295,26 @@
                   <td class="text-center">
                     <% badge = { "active" => "bg-warning text-dark", "paid_off" => "bg-success", "cancelled" => "bg-secondary" }[ca.status] %>
                     <span class="badge rounded-pill <%= badge %>"><%= ca.status.titleize %></span>
+                    <% if ca.paused? %>
+                      <span class="badge rounded-pill bg-info text-dark"><i class="bi bi-pause-fill"></i> Paused</span>
+                    <% elsif ca.skip_next? %>
+                      <span class="badge rounded-pill bg-light text-muted border">Skips next</span>
+                    <% end %>
                   </td>
                   <td class="text-end">
                     <% if can_manage_operations? %>
                       <% if ca.active? %>
+                        <% if ca.paused? %>
+                          <%= button_to "Resume", resume_cash_advance_path(ca), method: :patch,
+                                class: "btn btn-sm btn-outline-success", form: { class: "d-inline" } %>
+                        <% else %>
+                          <%= button_to "Pause", pause_cash_advance_path(ca), method: :patch,
+                                class: "btn btn-sm btn-outline-warning", form: { class: "d-inline" } %>
+                          <% unless ca.skip_next? %>
+                            <%= button_to "Skip next", skip_cash_advance_path(ca), method: :patch,
+                                  class: "btn btn-sm btn-outline-info", form: { class: "d-inline" } %>
+                          <% end %>
+                        <% end %>
                         <%= button_to "Cancel", cancel_cash_advance_path(ca), method: :patch,
                               class: "btn btn-sm btn-outline-secondary", form: { class: "d-inline" },
                               data: { turbo_confirm: "Stop future installments for this cash advance?" } %>

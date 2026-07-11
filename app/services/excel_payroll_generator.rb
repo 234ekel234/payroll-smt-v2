@@ -49,6 +49,11 @@ class ExcelPayrollGenerator
 
   private
 
+  # Formats an amount as a peso string with two decimals, e.g. "₱1,000.00".
+  def peso(amount)
+    ActiveSupport::NumberHelper.number_to_currency(amount.to_f, unit: "₱", precision: 2)
+  end
+
   # Added 'current_company_name' argument to receive the name from the loop
   def inject_values(sheet, r, c, p, show_header, current_company_name)
     update = ->(row_idx, col_idx, value, fallback = 0) {
@@ -81,7 +86,7 @@ class ExcelPayrollGenerator
     update.call(r + 9, c + 1, p.holiday_pay.to_f)
     update.call(r + 10, c + 1, p.night_diff_pay.to_f)
     update.call(r + 11, c + 1, p.total_reimbursements.to_f) # REIMBURSEMENT (addition to pay)
-    update.call(r + 12, c + 1, p.gross_pay.to_f)
+    update.call(r + 12, c + 1, peso(p.gross_pay))
 
     # --- OTHER DEDUCTIONS (master/manual deductions without a dedicated cell) ---
     other_total = p.deductions_in(:standard)

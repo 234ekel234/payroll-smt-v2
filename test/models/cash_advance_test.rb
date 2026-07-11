@@ -61,4 +61,45 @@ class CashAdvanceTest < ActiveSupport::TestCase
     p1.apply_all_deductions
     assert_equal 0, p1.payroll_deductions.where(note: "Cash Advance Installment").count
   end
+
+  test "installment is categorised as a cash loan, not a standard/misc line" do
+    @employee.cash_advances.create!(principal: 1000, installment_amount: 250, description: "Emergency")
+    p1 = new_payroll(Date.new(2026, 5, 1), Date.new(2026, 5, 15))
+    p1.apply_all_deductions
+
+    line = p1.payroll_deductions.find_by(label: "Cash Advance")
+    assert line.cash_advance?, "installment should be in the cash_advance category"
+    assert_not line.standard?
+    assert_equal 250.0, p1.cash_advance.to_f # feeds the Company Specifics Cash Loan field
+  end
+
+  test "paused cash advances are not deducted" do
+    ca = @employee.cash_advances.create!(principal: 1000, installment_amount: 250, paused: true)
+    p1 = new_payroll(Date.new(2026, 5, 1), Date.new(2026, 5, 15))
+    p1.apply_all_deductions
+    assert_equal 0, ca.payments.count
+    assert_equal 1000.0, ca.reload.balance.to_f
+  end
+
+  test "skip_next skips one period, re-skips on regeneration, then resumes" do
+    ca = @employee.cash_advances.create!(principal: 1000, installment_amount: 200, skip_next: true)
+
+    p1 = new_payroll(Date.new(2026, 5, 1), Date.new(2026, 5, 15))
+    p1.apply_all_deductions
+    ca.reload
+    assert_equal 0, ca.payments.count, "the skipped period collects nothing"
+    assert_not ca.skip_next?, "skip flag is consumed"
+    assert_equal Date.new(2026, 5, 15), ca.skipped_until
+    assert_equal 1000.0, ca.balance.to_f
+
+    # Re-generating the SAME period still skips (idempotent, no double collection)
+    p1.apply_all_deductions
+    assert_equal 0, ca.reload.payments.count
+
+    # The next period resumes collection automatically
+    p2 = new_payroll(Date.new(2026, 5, 16), Date.new(2026, 5, 31))
+    p2.apply_all_deductions
+    assert_equal 1, ca.reload.payments.count
+    assert_equal 800.0, ca.balance.to_f
+  end
 end

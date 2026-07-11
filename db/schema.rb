@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_11_094842) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_11_100834) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -32,7 +32,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_11_094842) do
     t.bigint "employee_id", null: false
     t.decimal "installment_amount", precision: 12, scale: 2, null: false
     t.text "notes"
+    t.boolean "paused", default: false, null: false
     t.decimal "principal", precision: 12, scale: 2, null: false
+    t.boolean "skip_next", default: false, null: false
+    t.date "skipped_until"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["employee_id", "status"], name: "index_cash_advances_on_employee_id_and_status"

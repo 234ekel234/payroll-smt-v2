@@ -100,7 +100,7 @@
 
         <div id="manual-deductions-list">
           <%= f.fields_for :payroll_deductions do |pd| %>
-            <% if pd.object.deduction_id.nil? && !pd.object.reimbursement? %>
+            <% if pd.object.deduction_id.nil? && pd.object.standard? %>
               <div class="input-group mb-2 manual-row-item shadow-sm">
                 <%= pd.hidden_field :id %>
                 <%= pd.text_field :note, placeholder: "Description", class: "form-control" %>

@@ -137,6 +137,15 @@ class Payroll < ApplicationRecord
         amount = existing.amount.to_f
       else
         next unless ca.active? && ca.balance.to_f > 0
+        next if ca.paused?
+
+        # Skip-once: consume the flag and record the period so re-generating THIS
+        # payroll also skips, while later periods resume automatically.
+        if ca.skip_next?
+          ca.update!(skip_next: false, skipped_until: end_date)
+          next
+        end
+        next if ca.skipped_until && end_date <= ca.skipped_until
 
         amount = ca.next_installment
         next if amount <= 0
@@ -148,11 +157,16 @@ class Payroll < ApplicationRecord
 
       next if amount <= 0
 
+      # Categorised as a cash loan (not a misc/standard line) with the exact
+      # "Cash Advance" label so it groups under Company Specifics → Cash Loan and
+      # survives an edit-save (apply_amount_fields rebuilds this category from the
+      # Cash Loan field). The advance description, if any, is kept in the note.
       payroll_deductions.create!(
         amount: amount,
-        category: :standard,
-        label: [ "Cash Advance", ca.description.presence ].compact.join(": "),
-        note: "Cash Advance Installment"
+        category: :cash_advance,
+        label: "Cash Advance",
+        note: [ "Cash Advance Installment", ca.description.presence ].compact.join(": "),
+        position: DeductionCategories::LABEL_POSITIONS.fetch("Cash Advance", 100)
       )
     end
   end

@@ -23,6 +23,20 @@ class CashAdvancesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "staff can pause, skip, and resume a cash advance" do
+    sign_in_as(users(:hr))
+    ca = @employee.cash_advances.create!(principal: 1000, installment_amount: 200)
+
+    patch pause_cash_advance_url(ca)
+    assert ca.reload.paused?
+
+    patch resume_cash_advance_url(ca)
+    assert_not ca.reload.paused?
+
+    patch skip_cash_advance_url(ca)
+    assert ca.reload.skip_next?
+  end
+
   test "cannot delete a cash advance that has installment history" do
     sign_in_as(users(:one))
     ca = @employee.cash_advances.create!(principal: 1000, installment_amount: 250)
