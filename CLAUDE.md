@@ -52,9 +52,8 @@ The payroll calculation follows a strict pipeline:
 
 3. **Payroll Generation** — `PayrollGenerator` (called from `PayrollsController#generate`) iterates over employees, reads their `TimeSlice` records for the period, applies each slice's `multiplier_percent` to compute `basic_pay / overtime_pay / holiday_pay / rest_day_pay / night_diff_pay`, and creates a `Payroll` record in `status: 'draft'`.
 
-4. **Deduction Application** — `Payroll#apply_all_deductions` handles two kinds:
-   - *Standard* (`PayrollDeduction` with `note: "Standard Deduction"`) — fixed-amount `Deduction` records linked per employee.
-   - *Statutory* (SSS, PhilHealth/PHIC, Pag-IBIG/HDMF) — computed by `PayrollCalculator` against `GovDeductionBracket` salary tables. Statutory items also create `PayrollDeduction` rows with `note: "Statutory"` for audit display, but are **excluded** from the line-item sum to prevent double-counting (the amounts live in dedicated columns: `sss_amount`, `phic_amount`, `hdmf_amount`).
+4. **Deduction Application** — every deduction is a `PayrollDeduction` **line item** carrying a `category` enum (see `DeductionCategories::CATEGORIES`: `statutory`, `government_loan`, `cash_advance`, `goods`, `adjustment`, `standard`, `reimbursement`). `Payroll#apply_all_deductions` applies, in order: recurring `EmployeeDeduction`s, statutory (SSS/PHIC/HDMF computed by `PayrollCalculator` against `GovDeductionBracket` tables, tagged `statutory`), one-off `PendingDeduction`s, and installment cash advances. `Payroll#apply_amount_fields` (the edit path) rebuilds the column-backed categories from the form's amount fields.
+   - **Reimbursements** are the one exception to "deductions subtract": they are `PayrollDeduction`s with `category: reimbursement` (`PendingDeduction#kind == reimbursement`) that **add** to pay. `calculate_final_amounts!` computes `net = max(gross − deductions, 0) + reimbursements` — added after the zero-floor (always paid) and never part of gross, so statutory bases are unaffected.
 
 5. **Excel/PDF Output** — `ExcelPayrollGenerator` and `ExcelSummaryGenerator` produce `.xlsx` payslips using a company-specific template from `lib/templates/`. PDF payslips use Grover (headless Chrome) to render the `payrolls/show` view with layout `pdf`.
 
@@ -89,4 +88,7 @@ SSS contributions use **last month's actual gross** (pulled from the `Payroll` t
 - **Overtime grace**: 30 minutes past shift end required before overtime is counted (`OVERTIME_GRACE_MINUTES = 30`).
 - **Late grace**: 5 minutes (`LATE_GRACE_MINUTES = 5`).
 - **Re-generation**: `PayrollGenerator` deletes existing `draft` payrolls for the same employee+period before recreating, making it safe to re-run.
-- **Double-counting guard**: `Payroll#calculate_final_amounts!` sums `payroll_deductions WHERE note != 'Statutory'` so statutory line items (audit only) are never added twice.
+- **Reimbursements**: `category: reimbursement` line items are additions, not deductions. `total_deductions` and `deduction_line_items` exclude them; `net_pay` adds them after the floor. Only two spots sum "all" line items (`calculate_final_amounts!`, `deduction_line_items`) — both guard against reimbursements.
+- **Late is display-only**: pay is minute-based, so lateness already reduces `basic_pay` (fewer paid minutes). `Payroll#late_minutes_total` / `late_pay_equivalent` (`rate/8/60` per minute) surface it on the payslip **for reference only** — never a second deduction.
+- **Payment method**: `Employee.payment_method` is an enum sourced from the single constant `Employee::PAYMENT_METHODS` (label/icon/color). Add a method there and it flows to the form, the payroll filter/batching, and row icons — no other edits, no migration (string column).
+- **Excel payslip layout**: each slip block in `lib/templates/*.xlsx` is `SLIP_HEIGHT = 27` rows (REIMBURSEMENT row sits after NIGHT DIFF PAY, at `r+11`). All company templates must share this layout or `ExcelPayrollGenerator` output misaligns.

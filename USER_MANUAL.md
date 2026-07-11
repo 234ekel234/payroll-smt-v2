@@ -38,7 +38,7 @@ Supported companies: A&W, DJWA Enterprises and Home, JustWin, Master Cement Trad
    - Select a **Group Shift Template** from the dropdown. This is the recommended approach. The template's times take priority over the individual fields below.
    - Alternatively, enter **Individual Times** (shift start/end, break start/end, schedule name) if the employee is not on a shared template.
 5. Select **Work Days** — tick each day the employee is expected to work. Rest days are computed automatically from the remaining days.
-6. Tick **Has Landbank ATM** if applicable (used for ATM vs. cash filtering on payroll exports).
+6. Choose a **Payment Method** (e.g. Cash or Landbank ATM). This drives the payment-method filter and batching on payroll exports, and the icon shown on employee/payroll lists.
 7. Click **Save Employee**.
 
 ### Editing and Deactivating
@@ -209,7 +209,7 @@ When the government publishes new SSS, PhilHealth, or Pag-IBIG tables:
    - Uncheck a deduction to exclude it from this batch
    - Override the amount for this batch without changing the deduction's master setting
 5. Select one or more **Target Companies**.
-6. Optionally filter by **ATM Status** (All, Landbank ATM only, or Manual/Cash only).
+6. Optionally filter by **Payment Method** (All, or any single method such as Landbank ATM or Cash).
 7. Click **Run Batch Generation**.
 
 The generator will, for each active employee in the selected companies:
@@ -223,7 +223,7 @@ Re-running the generator for the same period and company safely replaces existin
 
 ### Viewing the Payroll List
 
-The payroll index shows all records filtered by company, date range, and ATM status. Each row displays the employee name, company, period, gross pay, total deductions, and net pay.
+The payroll index shows all records filtered by company, date range, and payment method. Each row displays the employee name, company, period, gross pay, total deductions, and net pay.
 
 ### Editing a Payroll
 
@@ -231,14 +231,17 @@ Open a payroll and click **Edit** to manually adjust any line before finalising:
 
 - **Statutory Contributions** — SSS, PhilHealth, Pag-IBIG amounts
 - **Government Loans** — SSS Loan, Pag-IBIG Loan
-- **Company Specifics** — Cash Loan, Rice Deduction, Materials, Groceries
-- **Miscellaneous** — free-form rows (click **Add Row** to add any description + amount)
+- **Company Specifics** — Cash Loan, Rice Deduction, Materials, Groceries, Overpayment
+- **Miscellaneous** — free-form deduction rows (click **Add Row** to add any description + amount)
+- **Reimbursements** — free-form rows that **add** to pay (e.g. Transport, Supplies). Click **Add Row**, enter a reason + amount. These are refunds, so they are added to net pay and are *not* part of gross (they don't affect SSS/statutory bases).
 
 Click **Update & Recalculate Payroll** to save. Net pay is recalculated automatically.
 
+> **Reimbursements can also be staged on the Deductions Worksheet.** In the "Add one-off" dropdown pick **+ Reimbursement…**, type a reason and amount. It shows as a green pill and is applied when payroll is generated.
+
 ### Viewing a Payslip
 
-Click **View** on any payroll record to see the payslip. It shows the gross pay breakdown (basic, overtime, holiday, absent holiday pay, allowance), all deductions itemised, and net pay.
+Click **View** on any payroll record to see the payslip. It shows the gross pay breakdown (basic, overtime, holiday, absent holiday pay, allowance), all deductions itemised, any **Reimbursements** (additions), and net pay. A **Late** tile shows total late minutes and their peso equivalent **for reference only** — because pay is minute-based, lateness is already reflected in basic pay and is never deducted twice.
 
 ### Printing Payslips
 
