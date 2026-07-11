@@ -62,6 +62,32 @@ class CashAdvanceTest < ActiveSupport::TestCase
     assert_equal 0, p1.payroll_deductions.where(note: "Cash Advance Installment").count
   end
 
+  test "installment is capped at available pay and never over-collects" do
+    emp = Employee.create!(name: "Capped Worker", person_id: "CAP1", basic_rate: 500,
+                           status_of_employment: "Regular", work_days: Employee::WORKDAY_DEFAULT)
+    ca = emp.cash_advances.create!(principal: 1000, installment_amount: 400)
+    # Only ₱300 of take-home this period (no other deductions), installment is ₱400.
+    p1 = Payroll.create!(employee: emp, start_date: Date.new(2026, 5, 1),
+                         end_date: Date.new(2026, 5, 15), gross_pay: 300, net_pay: 300, status: "draft")
+    p1.apply_all_deductions
+
+    assert_equal 300.0, ca.payments.sum(:amount).to_f, "collects only what was available, not the full installment"
+    assert_equal 700.0, ca.reload.balance.to_f
+    assert_equal 0.0, p1.reload.net_pay.to_f
+  end
+
+  test "no installment is collected when there is no take-home pay" do
+    emp = Employee.create!(name: "Broke Worker", person_id: "CAP2", basic_rate: 500,
+                           status_of_employment: "Regular", work_days: Employee::WORKDAY_DEFAULT)
+    ca = emp.cash_advances.create!(principal: 1000, installment_amount: 400)
+    p1 = Payroll.create!(employee: emp, start_date: Date.new(2026, 5, 1),
+                         end_date: Date.new(2026, 5, 15), gross_pay: 0, net_pay: 0, status: "draft")
+    p1.apply_all_deductions
+
+    assert_equal 0, ca.payments.count
+    assert_equal 1000.0, ca.reload.balance.to_f
+  end
+
   test "installment is categorised as a cash loan, not a standard/misc line" do
     @employee.cash_advances.create!(principal: 1000, installment_amount: 250, description: "Emergency")
     p1 = new_payroll(Date.new(2026, 5, 1), Date.new(2026, 5, 15))

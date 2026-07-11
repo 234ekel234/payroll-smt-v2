@@ -150,6 +150,16 @@ class Payroll < ApplicationRecord
         amount = ca.next_installment
         next if amount <= 0
 
+        # Cap at available pay so an installment never collects more than the
+        # employee's take-home. net_pay floors at 0, so over-collecting would
+        # record a repayment that was never actually withheld. Reimbursements are
+        # refunds (not earnings), so they don't fund repayment; already-applied
+        # deductions — including cash advances collected earlier in this loop —
+        # reduce what's available.
+        available = [ gross_pay.to_f - deductions_applied_so_far, 0 ].max
+        amount = [ amount, available ].min.round(2)
+        next if amount <= 0
+
         ca.payments.create!(payroll: self, amount: amount)
         ca.update!(balance: (ca.balance.to_f - amount).round(2))
         ca.paid_off! if ca.balance.to_f <= 0
@@ -169,6 +179,14 @@ class Payroll < ApplicationRecord
         position: DeductionCategories::LABEL_POSITIONS.fetch("Cash Advance", 100)
       )
     end
+  end
+
+  # Sum of deduction line items already applied (excludes reimbursements, which
+  # are additions). Recomputed each call so cash advances collected earlier in
+  # apply_cash_advances count against what's still available.
+  def deductions_applied_so_far
+    reimbursement_cat = PayrollDeduction.categories[:reimbursement]
+    payroll_deductions.where.not(category: reimbursement_cat).sum(:amount).to_f
   end
 
   # Applies the employee's pending one-off deductions to this payroll as line

@@ -43,9 +43,8 @@ Severity reflects financial-correctness and maintainability risk for an internal
 All monetary math uses `.to_f`, rounding at the end. New code (`late_pay_equivalent = rate/8/60`, `apply_reimbursements`, reimbursement net math) follows the same pattern, so the surface area grew slightly. Float accumulation can drift sub-centavo and payslip lines may not reconcile to the stored total.
 *Recommendation:* move currency math to `BigDecimal` (or integer centavos); at minimum round each line item consistently before summing.
 
-**M2 — Cash-advance installment can over-collect when take-home is short.** *(new)*
-`apply_cash_advances` records the **full** installment as a `CashAdvancePayment` and decrements the balance, regardless of whether the employee's take-home covers it. Because `net_pay` floors at ₱0 (`calculate_final_amounts!`), an employee whose deductions exceed gross still shows the installment as "collected" — the ledger and balance say money was repaid that was never actually withheld. This is the highest-impact correctness gap in the new code.
-*Recommendation:* cap the installment (and any deductions) at available pay, or record only the portion actually withheld; decide the policy deliberately and document it. Same root cause affects other deductions that push net below zero.
+**M2 — Cash-advance installment could over-collect when take-home is short.** ✅ *(FIXED 2026-07-11)*
+`apply_cash_advances` previously recorded the **full** installment and decremented the balance regardless of take-home; with `net_pay` flooring at ₱0, the ledger could claim a repayment that was never withheld. Now the installment is **capped at available pay** (`amount = min(next_installment, max(gross − deductions_applied_so_far, 0))`), where cash advances are collected last (after recurring/statutory/pending) so they take only what remains; reimbursements don't fund repayment. If nothing is available, no payment/line item is created and the balance is untouched. Covered by two new tests (short-pay cap; zero take-home). *Note:* other deductions (e.g. a large recurring deduction) still simply floor net at 0 — only cash advances are ledger-backed and thus needed the guard.
 
 **M3 — Statutory bases inconsistent; verify current brackets.** *(unchanged; still open)*
 SSS uses last month's actual gross; PhilHealth/Pag-IBIG use projected monthly (`basic_rate × 26`). Confirm the seeded bracket tables are the current SSS/PhilHealth/HDMF schedules for the payroll year and document the chosen base per contribution.
@@ -87,7 +86,7 @@ SSS uses last month's actual gross; PhilHealth/Pag-IBIG use projected monthly (`
 
 ## 4. Suggested remediation order
 
-1. **M2** (cash-advance over-collection on short pay) — new, highest correctness impact; decide the withholding policy.
+1. ~~**M2** (cash-advance over-collection)~~ — ✅ fixed.
 2. **M1** (BigDecimal/centavos) — broad correctness; touches generator, calculator, `calculate_final_amounts!`.
 3. **M3** (verify statutory bases & current brackets) — regulatory correctness.
 4. **L1 / L2 / L3** — small, isolated fixes/clarifications with direct user impact.
