@@ -49,6 +49,7 @@ class PayrollsController < ApplicationController
     @payroll = Payroll.new(payroll_params)
     if @payroll.save
       @payroll.apply_amount_fields(amount_field_params)
+      @payroll.apply_reimbursements(reimbursement_params)
       @payroll.calculate_final_amounts!
       redirect_to @payroll, notice: "Payroll created successfully."
     else
@@ -139,6 +140,7 @@ class PayrollsController < ApplicationController
   def update
     if @payroll.update(payroll_params)
       @payroll.apply_amount_fields(amount_field_params)
+      @payroll.apply_reimbursements(reimbursement_params)
       @payroll.calculate_final_amounts!
       redirect_to @payroll, notice: "Payroll updated successfully."
     else
@@ -209,5 +211,16 @@ class PayrollsController < ApplicationController
       :sss_amount, :phic_amount, :hdmf_amount, :sss_loan, :hdmf_loan,
       :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :overpayment
     ).to_h
+  end
+
+  # Reimbursement rows (additions to pay) from the edit form. Rebuilt each save
+  # via Payroll#apply_reimbursements, so removed rows are simply dropped.
+  def reimbursement_params
+    return [] unless params[:payroll]
+
+    Array(params[:payroll][:reimbursements]).map do |row|
+      permitted = row.respond_to?(:permit) ? row.permit(:description, :amount) : row
+      { description: permitted[:description], amount: permitted[:amount] }
+    end
   end
 end

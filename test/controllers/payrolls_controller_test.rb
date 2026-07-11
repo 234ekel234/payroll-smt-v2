@@ -39,6 +39,21 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to payroll_url(@payroll)
   end
 
+  test "update adds reimbursements that increase net pay" do
+    @payroll.update!(gross_pay: 1000)
+    @payroll.payroll_deductions.destroy_all
+
+    patch payroll_url(@payroll), params: { payroll: {
+      gross_pay: 1000,
+      reimbursements: [ { description: "Transport", amount: "150" }, { description: "", amount: "0" } ]
+    } }
+
+    @payroll.reload
+    assert_equal 150.0, @payroll.total_reimbursements
+    assert_equal [ "Transport" ], @payroll.reimbursement_line_items.map(&:label)
+    assert_equal 1150.0, @payroll.net_pay.to_f # 1000 - 0 deductions + 150
+  end
+
   test "should destroy payroll" do
     assert_difference("Payroll.count", -1) do
       delete payroll_url(@payroll)

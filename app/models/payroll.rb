@@ -189,6 +189,26 @@ class Payroll < ApplicationRecord
     end
   end
 
+  # Rebuilds reimbursement line items (additions to pay) from the edit form.
+  # Idempotent, mirroring apply_amount_fields: clears existing reimbursements and
+  # recreates them from the supplied rows. Each row is { description:, amount: }.
+  def apply_reimbursements(rows)
+    payroll_deductions.where(category: :reimbursement).delete_all
+
+    Array(rows).each do |row|
+      description = row[:description].to_s.strip
+      amount      = row[:amount].to_f
+      next if description.blank? || amount <= 0
+
+      payroll_deductions.create!(
+        category: :reimbursement,
+        label: description,
+        amount: amount,
+        note: "Reimbursement"
+      )
+    end
+  end
+
   # Sum of all line items is the single source of truth for the total.
   def calculate_final_amounts!
     tag_untagged_as_standard!

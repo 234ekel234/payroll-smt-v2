@@ -91,6 +91,23 @@ class PayrollTest < ActiveSupport::TestCase
     assert_not_includes payroll.deduction_line_items.map(&:label), "Transport refund"
   end
 
+  test "apply_reimbursements rebuilds line items idempotently and skips blanks" do
+    payroll = payrolls(:one)
+    payroll.payroll_deductions.destroy_all
+
+    payroll.apply_reimbursements([ { description: "Transport", amount: 100 }, { description: "", amount: 50 }, { description: "Zero", amount: 0 } ])
+    assert_equal [ "Transport" ], payroll.reload.reimbursement_line_items.map(&:label)
+    assert_equal 100.0, payroll.total_reimbursements
+
+    # rebuild replaces rather than appends
+    payroll.apply_reimbursements([ { description: "Supplies", amount: 250 } ])
+    assert_equal [ "Supplies" ], payroll.reload.reimbursement_line_items.map(&:label)
+
+    # empty clears them
+    payroll.apply_reimbursements([])
+    assert_equal 0, payroll.reload.reimbursement_line_items.count
+  end
+
   test "reimbursement is still paid when deductions zero out the salary" do
     payroll = payrolls(:one)
     payroll.update!(gross_pay: 100)

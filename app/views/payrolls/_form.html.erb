@@ -100,7 +100,7 @@
 
         <div id="manual-deductions-list">
           <%= f.fields_for :payroll_deductions do |pd| %>
-            <% if pd.object.deduction_id.nil? %>
+            <% if pd.object.deduction_id.nil? && !pd.object.reimbursement? %>
               <div class="input-group mb-2 manual-row-item shadow-sm">
                 <%= pd.hidden_field :id %>
                 <%= pd.text_field :note, placeholder: "Description", class: "form-control" %>
@@ -119,6 +119,27 @@
                 <% end %>
               </div>
             <% end %>
+          <% end %>
+        </div>
+
+        <%# --- REIMBURSEMENTS (additions to pay) --- %>
+        <div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+          <h5 class="text-success mb-0"><i class="bi bi-plus-circle"></i> Reimbursements</h5>
+          <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="addReimbursementRow()">
+            <i class="bi bi-plus-lg"></i> Add Row
+          </button>
+        </div>
+
+        <div id="reimbursement-list">
+          <% f.object.reimbursement_line_items.each do |r| %>
+            <div class="input-group mb-2 reimb-row-item shadow-sm">
+              <input type="text" name="payroll[reimbursements][][description]" value="<%= r.label %>" placeholder="Reason (e.g., Transport, Supplies)" class="form-control">
+              <span class="input-group-text text-success fw-bold">+ ₱</span>
+              <input type="number" name="payroll[reimbursements][][amount]" value="<%= r.amount %>" step="any" placeholder="0.00" class="form-control">
+              <button type="button" class="btn btn-outline-secondary" onclick="this.closest('.reimb-row-item').remove()">
+                <i class="bi bi-x"></i>
+              </button>
+            </div>
           <% end %>
         </div>
       </div>
@@ -143,6 +164,23 @@
         <input type="number" name="payroll[payroll_deductions_attributes][${id}][amount]" 
                step="any" placeholder="0.00" class="form-control" required>
         <button type="button" class="btn btn-outline-danger" onclick="this.closest('.manual-row-item').remove()">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>
+    `;
+    list.insertAdjacentHTML('beforeend', row);
+  }
+
+  function addReimbursementRow() {
+    const list = document.getElementById('reimbursement-list');
+    const row = `
+      <div class="input-group mb-2 reimb-row-item shadow-sm">
+        <input type="text" name="payroll[reimbursements][][description]"
+               placeholder="Reason (e.g., Transport, Supplies)" class="form-control" required>
+        <span class="input-group-text text-success fw-bold">+ ₱</span>
+        <input type="number" name="payroll[reimbursements][][amount]"
+               step="any" placeholder="0.00" class="form-control" required>
+        <button type="button" class="btn btn-outline-danger" onclick="this.closest('.reimb-row-item').remove()">
           <i class="bi bi-trash"></i>
         </button>
       </div>
