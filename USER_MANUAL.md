@@ -174,6 +174,31 @@ Each deduction has an **active** flag. Inactive deductions are hidden from the p
 
 From an employee's detail page, assign which deduction types apply to that employee by default. These are stored as the employee's default deductions and will be pre-selected when generating their payroll.
 
+### Deductions Worksheet
+
+The **Deductions Worksheet** (Deductions → *Deductions Worksheet*) is the staging area you use **before generating payroll**. It lists every active employee, grouped by company, and shows exactly what will be deducted from — and added to — each person's pay for the period.
+
+**Filters (top of the page):**
+- **Start / End date** — the payroll period you are previewing.
+- **Companies** — leave empty for all, or pick one or more.
+
+**Per employee, each row shows:**
+- **Deductions for this period** — standing (recurring) deductions, staged one-offs, and cash-advance installments, each as a pill with its amount. Reimbursements appear as **green pills with a `+`**.
+- **Gov.** — toggle SSS / PhilHealth / Pag-IBIG on or off for this employee (saved instantly; carries over to future runs).
+- **Fixed total** — the sum of deductions for the row (reimbursements are excluded, since they add to pay).
+
+**Adding a one-off (the "Add one-off" column):**
+1. Open the dropdown and choose one of:
+   - A **catalog deduction** (from your Deductions list — fixed ones auto-fill the amount),
+   - A **Company Specific** item (Cash Advance, Rice, Materials, Groceries, Overpayment),
+   - **✏ Custom…** — type any description, or
+   - **+ Reimbursement…** — type a reason for an amount that will be **added** to pay (a refund such as Transport or Supplies).
+2. Enter the amount and click **Add**. The pill appears immediately; click the **×** on a pill to remove a staged one-off.
+
+**Reset One-offs** clears all staged one-off deductions and reimbursements for the current filter (standing deductions and cash advances are untouched).
+
+Staged one-offs and reimbursements are applied automatically when you generate payroll for the matching period.
+
 ---
 
 ## 7. Government Deduction Brackets
@@ -253,7 +278,7 @@ Click **View** on any payroll record to see the payslip. It shows the gross pay 
 
 Two Excel exports are available from the payroll list toolbar (apply filters first):
 
-- **Export Slips** — fills a company-specific `.xlsx` template from `lib/templates/` with each employee's figures. If multiple companies are selected, a generic template is used.
+- **Export Slips** — fills a company-specific `.xlsx` template from `lib/templates/` with each employee's figures, including the **Reimbursement** row and net pay. If multiple companies are selected, a generic template is used.
 - **Download Summary** — a condensed register across all filtered payrolls, useful for bank transfer files or management review.
 
 ---
