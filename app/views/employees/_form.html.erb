@@ -144,9 +144,11 @@
     </div>
   </div>
 
-  <div class="form-check mb-4">
-    <%= f.check_box :landbank_atm, class: "form-check-input" %>
-    <%= f.label :landbank_atm, "Has Landbank ATM", class: "form-check-label" %>
+  <div class="mb-4">
+    <%= f.label :payment_method, "Payment Method", class: "form-label fw-bold" %>
+    <%= f.select :payment_method,
+          Employee::PAYMENT_METHODS.map { |value, meta| [ meta[:label], value ] },
+          {}, { class: "form-select" } %>
   </div>
 
   <div class="d-flex justify-content-end gap-2 mb-5">

@@ -50,13 +50,10 @@
               </span>
             </dd>
 
-            <dt class="col-sm-4 text-muted pt-2">Payment Mode</dt>
+            <dt class="col-sm-4 text-muted pt-2">Payment Method</dt>
             <dd class="col-sm-8 pt-2">
-              <% if @employee.landbank_atm %>
-                <span class="text-info"><i class="bi bi-credit-card-2-front me-1"></i> Landbank ATM</span>
-              <% else %>
-                <span class="text-secondary"><i class="bi bi-cash-stack me-1"></i> Cash</span>
-              <% end %>
+              <% meta = @employee.payment_method_meta %>
+              <span class="<%= meta[:color] %>"><i class="bi bi-<%= meta[:icon] %> me-1"></i> <%= meta[:label] %></span>
             </dd>
 
             <dt class="col-sm-4 text-muted pt-2">SSS No.</dt>

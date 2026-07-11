@@ -133,15 +133,10 @@
                   </td>
                   
                   <td class="text-center">
-                    <% if employee.landbank_atm %>
-                      <span class="badge bg-info text-dark border border-info" style="font-size: 0.65rem; letter-spacing: 0.05rem;">
-                        LANDBANK ATM
-                      </span>
-                    <% else %>
-                      <span class="badge bg-light text-muted border" style="font-size: 0.65rem; letter-spacing: 0.05rem;">
-                        CASH / MANUAL
-                      </span>
-                    <% end %>
+                    <% meta = employee.payment_method_meta %>
+                    <span class="badge bg-light border <%= meta[:color] %>" style="font-size: 0.65rem; letter-spacing: 0.05rem;">
+                      <i class="bi bi-<%= meta[:icon] %> me-1"></i><%= meta[:label].upcase %>
+                    </span>
                   </td>
 
                   <td>

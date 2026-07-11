@@ -7,7 +7,7 @@ one:
   status_of_employment: Regular
   basic_rate: 650.00
   allowance_per_day: 50.00
-  landbank_atm: false
+  payment_method: cash
   shift_start: "08:00:00"
   shift_end: "17:00:00"
   break_start: "12:00:00"
@@ -21,7 +21,7 @@ two:
   status_of_employment: Regular
   basic_rate: 800.00
   allowance_per_day: 75.00
-  landbank_atm: true
+  payment_method: landbank_atm
   shift_start: "08:00:00"
   shift_end: "17:00:00"
   break_start: "12:00:00"

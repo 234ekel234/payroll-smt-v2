@@ -131,7 +131,7 @@ class EmployeesController < ApplicationController
       :schedule,
       :basic_rate,
       :allowance_per_day,
-      :landbank_atm,
+      :payment_method,
       :active,            # Added to support employment status toggles
       :sss_number,        # Government IDs (informational; surfaced on payslips)
       :philhealth_number,

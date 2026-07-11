@@ -68,8 +68,8 @@ class PayrollsController < ApplicationController
 
     employees_to_process = Employee.where(active: true, company: selected_companies)
 
-    if params[:landbank_atm].present?
-      employees_to_process = employees_to_process.where(landbank_atm: params[:landbank_atm] == "true")
+    if params[:payment_method].present?
+      employees_to_process = employees_to_process.where(payment_method: params[:payment_method])
     end
 
     if employees_to_process.empty?
@@ -173,8 +173,8 @@ class PayrollsController < ApplicationController
       query = query.joins(:employee).where(employees: { company: params[:companies] })
     end
 
-    if params[:landbank_atm].present?
-      query = query.joins(:employee).where(employees: { landbank_atm: params[:landbank_atm] == "true" })
+    if params[:payment_method].present?
+      query = query.joins(:employee).where(employees: { payment_method: params[:payment_method] })
     end
 
     query.order("employees.name ASC")

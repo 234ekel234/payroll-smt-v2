@@ -1,5 +1,8 @@
 class ExcelPayrollGenerator
-  SLIP_HEIGHT = 26
+  # Each payslip block is 27 rows tall: a REIMBURSEMENT row was added after
+  # NIGHT DIFF PAY, pushing GROSS PAY..NET PAY down by one. All company templates
+  # must carry this row (and the extra height) or their output will misalign.
+  SLIP_HEIGHT = 27
   SLIP_WIDTH  = 3
 
   def initialize(payrolls, company_name)
@@ -77,29 +80,30 @@ class ExcelPayrollGenerator
     update.call(r + 8, c + 1, p.rest_day_pay.to_f)
     update.call(r + 9, c + 1, p.holiday_pay.to_f)
     update.call(r + 10, c + 1, p.night_diff_pay.to_f)
-    update.call(r + 11, c + 1, p.gross_pay.to_f)
+    update.call(r + 11, c + 1, p.total_reimbursements.to_f) # REIMBURSEMENT (addition to pay)
+    update.call(r + 12, c + 1, p.gross_pay.to_f)
 
     # --- OTHER DEDUCTIONS (master/manual deductions without a dedicated cell) ---
     other_total = p.deductions_in(:standard)
-    update.call(r + 12, c,     "Other Deductions", "")
-    update.call(r + 12, c + 1, other_total.to_f)
+    update.call(r + 13, c,     "Other Deductions", "")
+    update.call(r + 13, c + 1, other_total.to_f)
 
     # --- FIXED/STATUTORY DEDUCTIONS ---
-    update.call(r + 13, c + 1, p.sss_amount.to_f)
-    update.call(r + 14, c + 1, p.sss_loan.to_f)
-    update.call(r + 15, c + 1, p.hdmf_amount.to_f)
-    update.call(r + 16, c + 1, p.hdmf_loan.to_f)
-    update.call(r + 17, c + 1, p.phic_amount.to_f)
-    update.call(r + 18, c + 1, p.cash_advance.to_f)
-    update.call(r + 18, c + 0, "CASH LOAN") # Label change for cash advance
-    update.call(r + 19, c + 1, p.rice_deduction.to_f)
-    update.call(r + 20, c + 1, p.materials_deduction.to_f)
-    update.call(r + 21, c + 1, p.groceries_deduction.to_f)
-    update.call(r + 22, c + 1, p.late_ut_amount.to_f)
+    update.call(r + 14, c + 1, p.sss_amount.to_f)
+    update.call(r + 15, c + 1, p.sss_loan.to_f)
+    update.call(r + 16, c + 1, p.hdmf_amount.to_f)
+    update.call(r + 17, c + 1, p.hdmf_loan.to_f)
+    update.call(r + 18, c + 1, p.phic_amount.to_f)
+    update.call(r + 19, c + 1, p.cash_advance.to_f)
+    update.call(r + 19, c + 0, "CASH LOAN") # Label change for cash advance
+    update.call(r + 20, c + 1, p.rice_deduction.to_f)
+    update.call(r + 21, c + 1, p.materials_deduction.to_f)
+    update.call(r + 22, c + 1, p.groceries_deduction.to_f)
+    update.call(r + 23, c + 1, p.late_ut_amount.to_f)
 
     # --- TOTALS ---
-    update.call(r + 23, c,     "TOTAL DEDUCTIONS", "")
-    update.call(r + 23, c + 1, p.total_deductions.to_f)
-    update.call(r + 24, c + 1, p.net_pay.to_f)
+    update.call(r + 24, c,     "TOTAL DEDUCTIONS", "")
+    update.call(r + 24, c + 1, p.total_deductions.to_f)
+    update.call(r + 25, c + 1, p.net_pay.to_f)
   end
 end

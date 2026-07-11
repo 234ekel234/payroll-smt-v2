@@ -62,4 +62,17 @@ class EmployeeTest < ActiveSupport::TestCase
     @employee.shift = nil
     assert_equal @employee.read_attribute(:shift_start), @employee.effective_shift_start
   end
+
+  # --- Payment method ---
+
+  test "payment_method defaults to cash and exposes display metadata" do
+    e = Employee.new
+    assert_equal "cash", e.payment_method
+    assert_equal "Cash", e.payment_method_label
+    assert_equal "cash-stack", e.payment_method_meta[:icon]
+  end
+
+  test "landbank_atm employee reports the right label" do
+    assert_equal "Landbank ATM", employees(:two).payment_method_label
+  end
 end

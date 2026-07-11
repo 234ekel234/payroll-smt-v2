@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_11_065844) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_11_074157) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -105,9 +105,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_11_065844) do
     t.time "break_start"
     t.string "company"
     t.datetime "created_at", null: false
-    t.boolean "landbank_atm"
     t.string "name"
     t.string "pagibig_number"
+    t.string "payment_method", default: "cash", null: false
     t.string "person_id"
     t.string "philhealth_number"
     t.text "rest_days", default: ["Saturday", "Sunday"], array: true

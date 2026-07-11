@@ -28,6 +28,25 @@ class Employee < ApplicationRecord
   DAYS_OF_WEEK = Date::DAYNAMES.freeze
   WORKDAY_DEFAULT = DAYS_OF_WEEK[1..5] # Mon–Fri
 
+  # Single source of truth for payment methods. Add a new method here and it
+  # automatically appears in the employee form, the payroll filter/batching, and
+  # the per-employee icon — no other code changes needed.
+  PAYMENT_METHODS = {
+    "cash"         => { label: "Cash",         icon: "cash-stack",              color: "text-muted" },
+    "landbank_atm" => { label: "Landbank ATM", icon: "credit-card-2-front-fill", color: "text-info" }
+  }.freeze
+
+  enum :payment_method, PAYMENT_METHODS.keys.index_with(&:itself), default: "cash"
+
+  # Display metadata (label/icon/color) for this employee's payment method.
+  def payment_method_meta
+    PAYMENT_METHODS[payment_method] || { label: payment_method.to_s.titleize, icon: "wallet2", color: "text-muted" }
+  end
+
+  def payment_method_label
+    payment_method_meta[:label]
+  end
+
   # --- Validations ---
   validates :name, presence: true
   validates :person_id, presence: true, uniqueness: true
