@@ -53,6 +53,18 @@ Supported companies: A&W, DJWA Enterprises and Home, JustWin, Master Cement Trad
 
 From the employee's detail page, assign deduction types that should apply automatically on every payroll run. See [Deductions](#6-deductions) for how to define types first.
 
+### Cash Advances (installment loans)
+
+Manage installment loans from the employee's detail page (**Cash Advances** section). Unlike a one-off deduction, an advance is repaid in fixed installments across several payrolls until the balance is cleared.
+
+- **Add** — enter a **Principal** (total borrowed) and a **Per-period installment**. One installment is then deducted automatically each time payroll is generated; the balance counts down and the advance is marked **Paid off** at zero. The final installment auto-caps at the remaining balance. On the payslip it appears as a **Cash Loan** (Company Specifics), not a miscellaneous line.
+- **Edit** — change the installment amount or description anytime while active. The **principal** can only be changed while nothing has been collected yet; once installments exist it is locked (to keep the balance in step with the ledger).
+- **Pause / Resume** — pause an advance indefinitely (no installments collected) and resume it later. A **Paused** badge shows while paused.
+- **Skip next** — skip just the next payroll's installment; it resumes automatically on the following run. Skipping only extends the term — the balance and installment amount are unchanged.
+- **Cancel** stops all future installments (keeps history); **Remove** is available only before any installment has been collected.
+
+> Deleting a payroll that already collected an installment automatically **refunds** it back to the advance's balance (and re-opens a paid-off advance), so re-generating a period stays correct.
+
 ---
 
 ## 2. Shifts
