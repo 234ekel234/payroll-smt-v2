@@ -1,6 +1,6 @@
 class CashAdvancesController < ApplicationController
   before_action :require_staff
-  before_action :set_cash_advance, only: %i[cancel destroy pause resume skip]
+  before_action :set_cash_advance, only: %i[edit update cancel destroy pause resume skip]
 
   def create
     @cash_advance = CashAdvance.new(cash_advance_params)
@@ -9,6 +9,25 @@ class CashAdvancesController < ApplicationController
     else
       redirect_back fallback_location: employees_path,
                     alert: @cash_advance.errors.full_messages.to_sentence
+    end
+  end
+
+  def edit
+    redirect_to employee_path(@cash_advance.employee), alert: "Only active cash advances can be edited." unless @cash_advance.active?
+  end
+
+  def update
+    return redirect_to employee_path(@cash_advance.employee), alert: "Only active cash advances can be edited." unless @cash_advance.active?
+
+    attrs = cash_advance_edit_params
+    # Keep the balance in step with the principal only while nothing has been
+    # collected yet; once installments exist, the balance is driven by the ledger.
+    attrs[:balance] = attrs[:principal] if attrs[:principal].present? && !@cash_advance.payments.exists?
+
+    if @cash_advance.update(attrs)
+      redirect_to employee_path(@cash_advance.employee), notice: "Cash advance updated."
+    else
+      render :edit, status: :unprocessable_entity
     end
   end
 
@@ -50,5 +69,14 @@ class CashAdvancesController < ApplicationController
 
   def cash_advance_params
     params.require(:cash_advance).permit(:employee_id, :description, :principal, :installment_amount, :notes)
+  end
+
+  # Installment amount and description are always editable while active; the
+  # principal only while nothing has been collected yet (to avoid desyncing the
+  # balance from the payment ledger).
+  def cash_advance_edit_params
+    permitted = %i[installment_amount description notes]
+    permitted << :principal unless @cash_advance.payments.exists?
+    params.require(:cash_advance).permit(*permitted)
   end
 end

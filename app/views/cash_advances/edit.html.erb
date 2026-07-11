@@ -1,0 +1,51 @@
+<% content_for :title, "Edit Cash Advance" %>
+<% has_payments = @cash_advance.payments.exists? %>
+
+<div class="container mt-4" style="max-width: 640px;">
+  <%= page_header "Edit Cash Advance", subtitle: @cash_advance.employee.name, icon: "cash-coin" %>
+
+  <div class="card">
+    <div class="card-body">
+      <% if @cash_advance.errors.any? %>
+        <div class="alert alert-danger">
+          <ul class="mb-0">
+            <% @cash_advance.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="alert alert-info small">
+        <i class="bi bi-info-circle me-1"></i>
+        Current balance: <strong><%= number_to_currency(@cash_advance.balance, unit: "₱") %></strong>
+        of <%= number_to_currency(@cash_advance.principal, unit: "₱") %>
+        (<%= @cash_advance.percent_paid %>% paid). Changes apply to future installments only.
+      </div>
+
+      <%= form_with model: @cash_advance, local: true do |f| %>
+        <div class="mb-3">
+          <%= f.label :description, class: "form-label fw-bold" %>
+          <%= f.text_field :description, class: "form-control", placeholder: "e.g. Emergency advance" %>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <%= f.label :principal, "Principal", class: "form-label fw-bold" %>
+            <%= f.number_field :principal, step: :any, min: 0, class: "form-control", disabled: has_payments %>
+            <% if has_payments %>
+              <div class="form-text">Locked — installments have already been collected.</div>
+            <% end %>
+          </div>
+          <div class="col-6">
+            <%= f.label :installment_amount, "Per-period installment", class: "form-label fw-bold" %>
+            <%= f.number_field :installment_amount, step: :any, min: 0, class: "form-control" %>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <%= link_to "Cancel", employee_path(@cash_advance.employee), class: "btn btn-secondary" %>
+          <%= f.submit "Save Changes", class: "btn btn-primary" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

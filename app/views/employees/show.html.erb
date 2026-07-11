@@ -304,6 +304,7 @@
                   <td class="text-end">
                     <% if can_manage_operations? %>
                       <% if ca.active? %>
+                        <%= link_to "Edit", edit_cash_advance_path(ca), class: "btn btn-sm btn-outline-primary" %>
                         <% if ca.paused? %>
                           <%= button_to "Resume", resume_cash_advance_path(ca), method: :patch,
                                 class: "btn btn-sm btn-outline-success", form: { class: "d-inline" } %>

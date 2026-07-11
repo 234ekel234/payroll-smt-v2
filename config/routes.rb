@@ -8,7 +8,7 @@ Rails.application.routes.draw do
     member { patch :cancel }
   end
   resources :employee_deductions, only: %i[create update destroy]
-  resources :cash_advances, only: %i[create destroy] do
+  resources :cash_advances, only: %i[create edit update destroy] do
     member { patch :cancel; patch :pause; patch :resume; patch :skip }
   end
   resources :shifts
