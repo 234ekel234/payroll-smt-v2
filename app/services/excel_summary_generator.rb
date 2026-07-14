@@ -446,7 +446,7 @@ class ExcelSummaryGenerator
         nd_ot_rh_rd_pay:   pays[:nd_ot_rh_rd],
 
         # Reimbursements + Summary (always shown)
-        reimbursements:    0,
+        reimbursements:    payroll.total_reimbursements.to_f,
         gross_pay:         payroll.gross_pay.to_f,
         sss_amount:        payroll.sss_amount.to_f,
         sss_loan:          payroll.sss_loan.to_f,
@@ -515,7 +515,7 @@ class ExcelSummaryGenerator
 
     write(sheet, total_row_0, :name, "TOTAL")
 
-    numeric_keys = @active_cols - %i[name status days_worked daily_rate allowance_per_day reimbursements]
+    numeric_keys = @active_cols - %i[name status days_worked daily_rate allowance_per_day]
 
     numeric_keys.each do |col_key|
       col_0 = COL.fetch(col_key) - 1

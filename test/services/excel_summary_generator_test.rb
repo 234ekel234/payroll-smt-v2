@@ -60,6 +60,21 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
                  sheet.sheet_data[prep_row][anchor_col0].font_size.to_i
   end
 
+  test "reimbursements populate their column and the TOTAL row" do
+    p1 = make_payroll("Reimb Co", "RB One", "SUMRB1")
+    p1.payroll_deductions.create!(category: :reimbursement, label: "Transport", amount: 150, note: "Reimbursement")
+    p2 = make_payroll("Reimb Co", "RB Two", "SUMRB2")
+    p2.payroll_deductions.create!(category: :reimbursement, label: "Supplies", amount: 50, note: "Reimbursement")
+
+    sheet = ExcelSummaryGenerator.new([ p1, p2 ], "May 2026", "Reimb Co").generate.worksheets.first
+    col0 = ExcelSummaryGenerator::COL[:reimbursements] - 1
+
+    values = (0..20).map { |r| sheet.sheet_data[r]&.[](col0)&.value }.compact
+    assert_includes values, 150.0
+    assert_includes values, 50.0
+    assert_includes values, 200.0, "TOTAL row should sum the reimbursements column"
+  end
+
   test "generated workbook re-parses as valid xlsx" do
     p1 = make_payroll("Reparse Co", "R One", "SUMR1")
     wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Reparse Co").generate
