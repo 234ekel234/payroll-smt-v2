@@ -112,6 +112,6 @@ class ExcelPayrollGenerator
     # --- TOTALS ---
     update.call(r + 24, c,     "TOTAL DEDUCTIONS", "")
     update.call(r + 24, c + 1, p.total_deductions.to_f)
-    update.call(r + 25, c + 1, p.net_pay.to_f)
+    update.call(r + 25, c + 1, peso(p.net_pay))
   end
 end

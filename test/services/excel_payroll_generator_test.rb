@@ -12,6 +12,8 @@ class ExcelPayrollGeneratorTest < ActiveSupport::TestCase
 
     # Gross pay lives at r+12 (after the reimbursement row).
     assert_equal "₱1,000.50", sheet[12][1].value
+    # Net pay (r+25) is also a peso string with two decimals.
+    assert_equal "₱1,000.50", sheet[25][1].value
   end
 
   test "printed gross includes reimbursements so the slip reconciles" do
