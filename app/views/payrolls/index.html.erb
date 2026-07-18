@@ -155,7 +155,7 @@
                 </td>
                 <td class="text-center">
                   <% meta = payroll.employee.payment_method_meta %>
-                  <i class="bi bi-<%= meta[:icon] %> <%= meta[:color] %>" title="<%= meta[:label] %>"></i>
+                  <span class="small <%= meta[:color] %>"><%= meta[:label] %></span>
                 </td>
                 <td>
                   <span class="small text-nowrap badge bg-light text-dark border">

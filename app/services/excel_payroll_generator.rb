@@ -134,8 +134,12 @@ class ExcelPayrollGenerator
     hex = brand_hex(company_name)
 
     if show_header
-      header = sheet[r + 0] && sheet[r + 0][c + 1]
-      header&.change_fill(hex)
+      # The header spans the slip's label + value columns (c+0 and c+1); c+2 is
+      # the white gap between slips, so leave it untouched.
+      [ c + 0, c + 1 ].each do |col|
+        cell = sheet[r + 0] && sheet[r + 0][col]
+        cell&.change_fill(hex)
+      end
     end
 
     net = sheet[r + 25] && sheet[r + 25][c + 1]
