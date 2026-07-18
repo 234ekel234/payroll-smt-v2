@@ -127,14 +127,15 @@ class ExcelPayrollGenerator
     apply_brand_color(sheet, r, c, current_company_name, show_header)
   end
 
-  # Tints the header company name and the NET PAY cell with the company's brand
-  # color. No-op if the cells are missing so a mismatched template never crashes.
+  # Fills the header company-name cell and the NET PAY cell with the company's
+  # brand color (text color is left untouched). No-op if the cells are missing so
+  # a mismatched template never crashes.
   def apply_brand_color(sheet, r, c, company_name, show_header)
     hex = brand_hex(company_name)
 
     if show_header
       header = sheet[r + 0] && sheet[r + 0][c + 1]
-      header&.change_font_color(hex)
+      header&.change_fill(hex)
     end
 
     net = sheet[r + 25] && sheet[r + 25][c + 1]
