@@ -40,10 +40,11 @@ class ExcelPayrollGeneratorTest < ActiveSupport::TestCase
 
     sheet = ExcelPayrollGenerator.new([ payroll ], "Brandy Co").generate[0]
 
-    # The whole header row (label + value cells) and the NET PAY cell are filled
-    # with the brand color (header text color is left untouched).
+    # The whole header row and the whole NET PAY row (label + value cells) are
+    # filled with the brand color (header text color is left untouched).
     assert_equal "C0392B", sheet[0][0].fill_color.upcase
     assert_equal "C0392B", sheet[0][1].fill_color.upcase
+    assert_equal "C0392B", sheet[25][0].fill_color.upcase
     assert_equal "C0392B", sheet[25][1].fill_color.upcase
   end
 
