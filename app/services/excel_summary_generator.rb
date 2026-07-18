@@ -186,7 +186,7 @@ class ExcelSummaryGenerator
                  prepared_by: "Elaine Beatriz C. Bello",
                  prepared_by_title: "HR",
                  approved_by: "Ms. Winalene E. Sescar",
-                 approved_by_title: "")
+                 approved_by_title: "Administrative Head")
     @payrolls          = payrolls
     @period_label      = period_label
     @company_name      = company_name.presence || "ALL COMPANIES"
