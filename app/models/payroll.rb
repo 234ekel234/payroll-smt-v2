@@ -104,7 +104,7 @@ class Payroll < ApplicationRecord
 
   # --- CORE LOGIC ---
 
-  def apply_all_deductions(sss: false, ph: false, pi: false)
+  def apply_all_deductions(sss: false, ph: false, pi: false, late_ut: 0)
     transaction do
       # 1. Clear existing snapshots to ensure a fresh calculation (Prevents doubling on re-run)
       self.payroll_deductions.destroy_all
@@ -118,12 +118,35 @@ class Payroll < ApplicationRecord
       # 4. Apply this employee's pending one-off deductions, marking them resolved
       apply_pending_deductions
 
+      # 5. Deduct the lateness the generator added back into basic_pay (net-neutral)
+      apply_late_ut_deduction(late_ut)
+
       # 6. Apply installment cash advances (decrement balance once per payroll)
       apply_cash_advances
 
       # 7. Final Tally & Save
       calculate_final_amounts!
     end
+  end
+
+  # Deducts the lateness the generator added back into basic_pay, as an explicit
+  # "Late / UT" adjustment line. Net-neutral (gross was inflated by the same
+  # amount), but the tardiness now appears as an itemized deduction and statutory
+  # bases sit on the full salary. Runs before cash advances so the installment cap
+  # (available pay) accounts for the late deduction. Category :adjustment with the
+  # "Late / UT" label so an edit-save rebuilds it from the Late/UT form field
+  # (COLUMN_MAP), exactly like Cash Advance survives via the Cash Loan field.
+  def apply_late_ut_deduction(amount)
+    amount = amount.to_f.round(2)
+    return if amount <= 0
+
+    payroll_deductions.create!(
+      amount: amount,
+      category: :adjustment,
+      label: "Late / UT",
+      note: "Tardiness",
+      position: DeductionCategories::LABEL_POSITIONS.fetch("Late / UT", 100)
+    )
   end
 
   # Deducts one installment per active cash advance and records it in the payment

@@ -209,7 +209,8 @@ class PayrollsController < ApplicationController
 
     params[:payroll].permit(
       :sss_amount, :phic_amount, :hdmf_amount, :sss_loan, :hdmf_loan,
-      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :overpayment
+      :cash_advance, :rice_deduction, :materials_deduction, :groceries_deduction, :overpayment,
+      :late_ut_amount
     ).to_h
   end
 

@@ -70,6 +70,43 @@ class PayrollTest < ActiveSupport::TestCase
     assert_equal payroll.late_pay_equivalent(25), payroll.late_pay_equivalent
   end
 
+  # --- Late as an explicit, net-neutral deduction ---
+
+  test "apply_late_ut_deduction posts a Late / UT adjustment line" do
+    @payroll.update!(gross_pay: 500.00)
+    @payroll.payroll_deductions.destroy_all
+    @payroll.apply_late_ut_deduction(20.00)
+
+    line = @payroll.payroll_deductions.find_by(label: "Late / UT")
+    assert_not_nil line
+    assert_equal "adjustment", line.category
+    assert_in_delta 20.00, line.amount, 0.01
+
+    @payroll.calculate_final_amounts!
+    assert_in_delta 480.00, @payroll.reload.net_pay, 0.01
+  end
+
+  test "apply_late_ut_deduction skips a zero or negative amount" do
+    @payroll.payroll_deductions.destroy_all
+    @payroll.apply_late_ut_deduction(0)
+    @payroll.apply_late_ut_deduction(-5)
+    assert_nil @payroll.payroll_deductions.find_by(label: "Late / UT")
+  end
+
+  test "Late / UT line survives an edit-save via the late_ut_amount field" do
+    @payroll.update!(gross_pay: 500.00)
+    @payroll.payroll_deductions.destroy_all
+    @payroll.apply_late_ut_deduction(20.00)
+
+    # The edit path rebuilds column-backed categories (incl. :adjustment) from the
+    # form's amount fields; the prefilled late_ut_amount keeps the line intact.
+    @payroll.apply_amount_fields("late_ut_amount" => @payroll.late_ut_amount)
+    @payroll.payroll_deductions.reload
+
+    assert_in_delta 20.00, @payroll.late_ut_amount, 0.01
+    assert_equal 1, @payroll.payroll_deductions.where(label: "Late / UT").count
+  end
+
   # --- Cash-advance refund on destroy ---
 
   test "destroying a payroll refunds its cash-advance installments and clears the ledger" do

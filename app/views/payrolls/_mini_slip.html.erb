@@ -1,8 +1,9 @@
-<div class="slip-box">
+<% brand_color = company_brand_color(payroll.employee.company) %>
+<div class="slip-box" style="border-top: 3px solid <%= brand_color %>;">
   <%# 1. Header Column (Logo Center) %>
-  <div style="text-align: center; border-bottom: 1px solid #000; padding-bottom: 2px;">
+  <div style="text-align: center; border-bottom: 1px solid <%= brand_color %>; padding-bottom: 2px;">
     <%= image_tag asset_path(company_logo_path(payroll.employee.company)), style: "height: 18px;" %>
-    <div style="font-weight: bold; font-size: 8px;"><%= payroll.employee.company.upcase %></div>
+    <div style="font-weight: bold; font-size: 8px; color: <%= brand_color %>;"><%= payroll.employee.company.upcase %></div>
   </div>
 
   <%# 2. Name & Period %>
@@ -35,7 +36,7 @@
   </div>
 
   <%# 4. Final Net Pay Bar %>
-  <div class="bg-dark" style="display: flex; justify-content: space-between; font-size: 11px;">
+  <div class="text-white" style="background-color: <%= brand_color %>; display: flex; justify-content: space-between; font-size: 11px; padding: 1px 3px;">
     <strong>NET PAY:</strong>
     <strong>P <%= number_to_currency(payroll.net_pay, unit: "") %></strong>
   </div>

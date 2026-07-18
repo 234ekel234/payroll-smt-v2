@@ -15,6 +15,7 @@
             <thead class="table-light">
               <tr>
                 <th>Name</th>
+                <th>Color</th>
                 <th>Payroll Cutoff</th>
                 <th>Bank</th>
                 <th class="text-center">Employees</th>
@@ -26,6 +27,12 @@
               <% @companies.each do |company| %>
                 <tr>
                   <td class="fw-semibold"><%= company.name %></td>
+                  <td>
+                    <span class="d-inline-flex align-items-center gap-2">
+                      <span style="display:inline-block; width:1rem; height:1rem; border-radius:50%; border:1px solid rgba(0,0,0,.15); background-color: <%= company.brand_color_or_default %>;"></span>
+                      <span class="font-monospace small text-muted"><%= company.brand_color_or_default %><%= " (default)" if company.brand_color.blank? %></span>
+                    </span>
+                  </td>
                   <td><%= company.payroll_cutoff.presence || "—" %></td>
                   <td><%= company.bank_name.presence || "—" %></td>
                   <td class="text-center"><span class="badge bg-secondary rounded-pill"><%= company.employee_count %></span></td>

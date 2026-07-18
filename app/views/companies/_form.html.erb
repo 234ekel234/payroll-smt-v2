@@ -33,6 +33,15 @@
   </div>
 
   <div class="mb-3">
+    <%= f.label :brand_color, "Payslip Color", class: "form-label fw-bold" %>
+    <div class="d-flex align-items-center gap-2">
+      <%= f.color_field :brand_color, value: (company.brand_color.presence || Company::DEFAULT_BRAND_COLOR),
+            class: "form-control form-control-color", style: "width: 3rem;" %>
+      <span class="form-text mb-0">Accent color for this company's payslips (header, totals, net pay). Default is the app indigo.</span>
+    </div>
+  </div>
+
+  <div class="mb-3">
     <%= f.label :notes, class: "form-label fw-bold" %>
     <%= f.text_area :notes, class: "form-control", rows: 3 %>
   </div>

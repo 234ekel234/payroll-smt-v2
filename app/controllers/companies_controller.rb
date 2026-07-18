@@ -45,6 +45,6 @@ class CompaniesController < ApplicationController
   end
 
   def company_params
-    params.require(:company).permit(:name, :payroll_cutoff, :bank_name, :hr_contact, :notes, :active)
+    params.require(:company).permit(:name, :payroll_cutoff, :bank_name, :hr_contact, :notes, :active, :brand_color)
   end
 end

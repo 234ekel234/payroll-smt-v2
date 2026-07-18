@@ -29,4 +29,30 @@ class ExcelPayrollGeneratorTest < ActiveSupport::TestCase
     assert_equal 150.0, sheet[11][1].value                # reimbursement line
     assert_equal "₱1,150.00", sheet[12][1].value          # printed gross = 1000 + 150
   end
+
+  test "fills the net pay cell with the company brand color" do
+    Company.find_or_create_by!(name: "Brandy Co").update!(brand_color: "#c0392b")
+    emp = Employee.create!(name: "Slip Three", person_id: "SLIP3", company: "Brandy Co",
+                           basic_rate: 500, status_of_employment: "Regular")
+    payroll = Payroll.create!(employee: emp, start_date: Date.new(2026, 5, 1), end_date: Date.new(2026, 5, 15),
+                              daily_rate: 500, days_worked: 10, gross_pay: 1000, net_pay: 1000,
+                              total_deductions: 0, status: "draft")
+
+    sheet = ExcelPayrollGenerator.new([ payroll ], "Brandy Co").generate[0]
+
+    # NET PAY cell (r+25) is filled with the brand color and its font is white.
+    assert_equal "C0392B", sheet[25][1].fill_color.upcase
+  end
+
+  test "falls back to the app default color when the company has none" do
+    emp = Employee.create!(name: "Slip Four", person_id: "SLIP4", company: "Plain Co",
+                           basic_rate: 500, status_of_employment: "Regular")
+    payroll = Payroll.create!(employee: emp, start_date: Date.new(2026, 5, 1), end_date: Date.new(2026, 5, 15),
+                              daily_rate: 500, days_worked: 10, gross_pay: 1000, net_pay: 1000,
+                              total_deductions: 0, status: "draft")
+
+    sheet = ExcelPayrollGenerator.new([ payroll ], "Plain Co").generate[0]
+
+    assert_equal Company::DEFAULT_BRAND_COLOR.delete("#").upcase, sheet[25][1].fill_color.upcase
+  end
 end
