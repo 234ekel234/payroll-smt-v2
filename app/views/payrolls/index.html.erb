@@ -124,6 +124,9 @@
             <%= link_to download_summary_payrolls_path(start_date: @start_date, end_date: @end_date, companies: params[:companies], payment_method: params[:payment_method]), class: "btn btn-success" do %>
               <i class="bi bi-table"></i> Download Summary
             <% end %>
+            <%= link_to download_summary_payrolls_path(start_date: @start_date, end_date: @end_date, companies: params[:companies], payment_method: params[:payment_method], combined: 1), class: "btn btn-outline-success" do %>
+              <i class="bi bi-table"></i> Combined Summary
+            <% end %>
           </div>
         </div>
       <% end %>

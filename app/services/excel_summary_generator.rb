@@ -186,10 +186,13 @@ class ExcelSummaryGenerator
                  prepared_by: "Elaine Beatriz C. Bello",
                  prepared_by_title: "HR",
                  approved_by: "Ms. Winalene E. Sescar",
-                 approved_by_title: "Administrative Head")
+                 approved_by_title: "Administrative Head",
+                 combined: false)
     @payrolls          = payrolls
     @period_label      = period_label
     @company_name      = company_name.presence || "ALL COMPANIES"
+    # When true, every payroll goes on a single sheet instead of one tab per company.
+    @combined          = combined
     @prepared_by       = prepared_by
     @prepared_by_title = prepared_by_title
     @approved_by       = approved_by
@@ -206,6 +209,15 @@ class ExcelSummaryGenerator
     # its formulas. We render values directly, so drop them for a clean output
     # of one tab per company.
     extra_sheets = workbook.worksheets[1..] || []
+
+    # Combined mode: all payrolls on the single template sheet, no per-company tabs.
+    if @combined
+      all_payrolls = @payrolls
+      fill_sheet(template_sheet, all_payrolls, @company_name)
+      template_sheet.sheet_name = sheet_name_for(@company_name, Set.new)
+      extra_sheets.each { |ws| workbook.worksheets.delete(ws) }
+      return workbook
+    end
 
     groups = grouped_payrolls
 

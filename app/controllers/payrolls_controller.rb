@@ -183,12 +183,14 @@ class PayrollsController < ApplicationController
   def send_summary_excel
     display_name = Array(params[:companies]).size == 1 ? params[:companies].first : "Multiple Companies"
     period_label = "#{@start_date} to #{@end_date}"
+    combined     = params[:combined].present?
 
-    generator = ExcelSummaryGenerator.new(@payrolls, period_label, display_name)
+    generator = ExcelSummaryGenerator.new(@payrolls, period_label, display_name, combined: combined)
     workbook = generator.generate
 
+    prefix = combined ? "Payroll_Summary_Combined" : "Payroll_Summary"
     send_data workbook.stream.read,
-              filename: "Payroll_Summary_#{@start_date}.xlsx",
+              filename: "#{prefix}_#{@start_date}.xlsx",
               type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   end
 

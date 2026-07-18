@@ -30,6 +30,20 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
     assert_equal [ "Solo Co" ], wb.worksheets.map(&:sheet_name)
   end
 
+  test "combined mode puts every company on a single sheet" do
+    p1 = make_payroll("Alpha Corp", "A One", "SUMC1")
+    p2 = make_payroll("Beta Inc",  "B Two", "SUMC2")
+
+    wb = ExcelSummaryGenerator.new([ p1, p2 ], "May 2026", "Multiple Companies", combined: true).generate
+
+    assert_equal [ "Multiple Companies" ], wb.worksheets.map(&:sheet_name)
+
+    # Both employees appear on the one sheet.
+    values = wb[0].map { |row| row&.cells&.map { |c| c&.value.to_s } }.flatten
+    assert_includes values, "A One"
+    assert_includes values, "B Two"
+  end
+
   test "long company names are truncated to Excel's 31-char limit and stay unique" do
     long = "Southern Mindoro Traders and Builders Depot" # 43 chars
     p1 = make_payroll(long, "L One", "SUML1")
