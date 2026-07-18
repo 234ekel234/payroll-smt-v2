@@ -30,6 +30,16 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
     assert_equal [ "Solo Co" ], wb.worksheets.map(&:sheet_name)
   end
 
+  test "header anchor cell shows the company name (not the COMPANY placeholder) with preserved style" do
+    p1 = make_payroll("Pharmacare", "P One", "SUMH1")
+    sheet = ExcelSummaryGenerator.new([ p1 ], "May 1-15", "Pharmacare").generate[0]
+
+    anchor = sheet[1][1] # B2 — the visible (merged-cell) anchor
+    assert_equal "PHARMACARE", anchor.value
+    assert_equal 91, anchor.style_index, "template header style must be preserved"
+    assert_equal "Period: May 1-15", sheet[3][1].value
+  end
+
   test "combined mode puts every company on a single sheet" do
     p1 = make_payroll("Alpha Corp", "A One", "SUMC1")
     p2 = make_payroll("Beta Inc",  "B Two", "SUMC2")
