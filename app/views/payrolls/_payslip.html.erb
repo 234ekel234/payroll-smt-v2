@@ -1,10 +1,11 @@
-<div class="payslip-container" style="width: 800px; margin: auto; padding: 30px; border: 1px solid #000; font-family: 'Courier New', monospace; background-color: #fff;">
-  
+<% brand_color = company_brand_color(payroll.employee.company) %>
+<div class="payslip-container" style="width: 800px; margin: auto; padding: 30px; border: 1px solid #000; border-top: 6px solid <%= brand_color %>; font-family: 'Courier New', monospace; background-color: #fff;">
+
   <%# 1. TOP LOGO SECTION (SINGLE COLUMN) %>
-  <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 15px;">
+  <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid <%= brand_color %>; padding-bottom: 15px;">
     <%# Using the dynamic helper we discussed earlier %>
     <%= image_tag asset_path(company_logo_path(payroll.employee.company)), style: "max-height: 80px; width: auto;" %>
-    <h2 style="margin: 10px 0 0 0; text-transform: uppercase;"><%= payroll.employee.company %></h2>
+    <h2 style="margin: 10px 0 0 0; text-transform: uppercase; color: <%= brand_color %>;"><%= payroll.employee.company %></h2>
     <p style="margin: 0; font-size: 14px;">PAYROLL SLIP</p>
   </div>
 
@@ -32,7 +33,7 @@
         <tr><td style="padding: 2px 0;">HOLIDAY PAY:</td><td align="right"><%= number_to_currency(payroll.holiday_pay, unit: "") %></td></tr>
         <tr><td style="padding: 2px 0;">ND PAY:</td><td align="right"><%= number_to_currency(payroll.night_diff_pay, unit: "") %></td></tr>
         
-        <tr style="border-top: 2px solid #333; font-size: 16px;">
+        <tr style="border-top: 2px solid <%= brand_color %>; font-size: 16px;">
           <td style="padding: 10px 0;"><strong>GROSS PAY:</strong></td>
           <td align="right"><strong><%= number_to_currency(payroll.gross_pay, unit: "") %></strong></td>
         </tr>
@@ -71,8 +72,8 @@
   </div>
 
   <%# 3. FINAL NET PAY (FULL WIDTH FOOTER) %>
-  <div style="margin-top: 20px; padding: 15px; background-color: #eee; border: 2px solid #333; display: flex; justify-content: space-between; align-items: center;">
-    <span style="font-size: 20px; font-weight: bold;">NET PAY:</span>
+  <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border: 2px solid <%= brand_color %>; border-left: 8px solid <%= brand_color %>; display: flex; justify-content: space-between; align-items: center;">
+    <span style="font-size: 20px; font-weight: bold; color: <%= brand_color %>;">NET PAY:</span>
     <span style="font-size: 28px; font-weight: bold;">P <%= number_to_currency(payroll.net_pay, unit: "") %></span>
   </div>
 

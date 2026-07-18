@@ -30,6 +30,57 @@ class ExcelSummaryGeneratorTest < ActiveSupport::TestCase
     assert_equal [ "Solo Co" ], wb.worksheets.map(&:sheet_name)
   end
 
+  test "header anchor cell shows the company name (not the COMPANY placeholder) with preserved style" do
+    p1 = make_payroll("Pharmacare", "P One", "SUMH1")
+    sheet = ExcelSummaryGenerator.new([ p1 ], "May 1-15", "Pharmacare").generate[0]
+
+    anchor = sheet[1][1] # B2 — the visible (merged-cell) anchor
+    assert_equal "PHARMACARE", anchor.value
+    assert_equal 91, anchor.style_index, "template header style must be preserved"
+    assert_equal "Period: May 1-15", sheet[3][1].value
+  end
+
+  test "hiding inactive columns keeps the workbook valid and the essentials visible" do
+    # All-zero deductions => maximum column hiding.
+    p1 = make_payroll("Hide Co", "H One", "SUMHD1")
+
+    wb = ExcelSummaryGenerator.new([ p1 ], "May 2026", "Hide Co").generate
+    sheet = wb.worksheets.first
+
+    # 1) Something actually got hidden.
+    hidden = ExcelSummaryGenerator::COL.count { |_k, idx| sheet.cols.get_range(idx - 1)&.hidden }
+    assert_operator hidden, :>, 50, "expected many zero deduction columns to hide"
+
+    # 2) The always-show columns are never hidden.
+    %i[name gross_pay total_deductions net_pay].each do |key|
+      col0 = ExcelSummaryGenerator::COL[key] - 1
+      refute sheet.cols.get_range(col0)&.hidden, "#{key} must stay visible"
+    end
+
+    # 3) Header company name + approver footer survive.
+    assert_equal "HIDE CO", sheet[1][1].value
+    footer = sheet.map { |row| row&.cells&.map { |c| c&.value.to_s } }.flatten
+    assert_includes footer, "Administrative Head"
+
+    # 4) The output still re-parses as a valid xlsx.
+    reparsed = RubyXL::Parser.parse_buffer(StringIO.new(wb.stream.read))
+    assert_equal 1, reparsed.worksheets.size
+  end
+
+  test "combined mode puts every company on a single sheet" do
+    p1 = make_payroll("Alpha Corp", "A One", "SUMC1")
+    p2 = make_payroll("Beta Inc",  "B Two", "SUMC2")
+
+    wb = ExcelSummaryGenerator.new([ p1, p2 ], "May 2026", "Multiple Companies", combined: true).generate
+
+    assert_equal [ "Multiple Companies" ], wb.worksheets.map(&:sheet_name)
+
+    # Both employees appear on the one sheet.
+    values = wb[0].map { |row| row&.cells&.map { |c| c&.value.to_s } }.flatten
+    assert_includes values, "A One"
+    assert_includes values, "B Two"
+  end
+
   test "long company names are truncated to Excel's 31-char limit and stay unique" do
     long = "Southern Mindoro Traders and Builders Depot" # 43 chars
     p1 = make_payroll(long, "L One", "SUML1")

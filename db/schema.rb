@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_11_100834) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_18_092453) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -45,6 +45,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_11_100834) do
   create_table "companies", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.string "bank_name"
+    t.string "brand_color"
     t.datetime "created_at", null: false
     t.string "hr_contact"
     t.string "name", null: false

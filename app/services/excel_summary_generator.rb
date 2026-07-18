@@ -186,10 +186,13 @@ class ExcelSummaryGenerator
                  prepared_by: "Elaine Beatriz C. Bello",
                  prepared_by_title: "HR",
                  approved_by: "Ms. Winalene E. Sescar",
-                 approved_by_title: "")
+                 approved_by_title: "Administrative Head",
+                 combined: false)
     @payrolls          = payrolls
     @period_label      = period_label
     @company_name      = company_name.presence || "ALL COMPANIES"
+    # When true, every payroll goes on a single sheet instead of one tab per company.
+    @combined          = combined
     @prepared_by       = prepared_by
     @prepared_by_title = prepared_by_title
     @approved_by       = approved_by
@@ -206,6 +209,15 @@ class ExcelSummaryGenerator
     # its formulas. We render values directly, so drop them for a clean output
     # of one tab per company.
     extra_sheets = workbook.worksheets[1..] || []
+
+    # Combined mode: all payrolls on the single template sheet, no per-company tabs.
+    if @combined
+      all_payrolls = @payrolls
+      fill_sheet(template_sheet, all_payrolls, @company_name)
+      template_sheet.sheet_name = sheet_name_for(@company_name, Set.new)
+      extra_sheets.each { |ws| workbook.worksheets.delete(ws) }
+      return workbook
+    end
 
     groups = grouped_payrolls
 
@@ -282,9 +294,21 @@ class ExcelSummaryGenerator
   end
 
   def write_header(sheet)
-    sheet.add_cell(1, 3, @company_name.upcase)
-    sheet.add_cell(2, 3, "Salaries & Wages")
-    sheet.add_cell(3, 3, "Period: #{@period_label}")
+    # These three header rows are merged across B..DC and display their ANCHOR
+    # cell in column B (index 1). Writing to column D (as before) lands on a
+    # hidden non-anchor cell, so the template's "COMPANY" placeholder stayed
+    # visible. Write to the anchor and use change_contents to keep the template's
+    # formatting (add_cell would create a bare, unstyled cell).
+    set_header_cell(sheet, 1, @company_name.upcase)
+    set_header_cell(sheet, 2, "Salaries & Wages")
+    set_header_cell(sheet, 3, "Period: #{@period_label}")
+  end
+
+  # Replaces a header row's anchor-cell text (column B) while preserving its
+  # existing style; falls back to add_cell only if the template cell is missing.
+  def set_header_cell(sheet, row, value)
+    cell = sheet[row] && sheet[row][1]
+    cell ? cell.change_contents(value) : sheet.add_cell(row, 1, value)
   end
 
   # Columns always shown regardless of values.

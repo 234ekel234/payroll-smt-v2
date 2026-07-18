@@ -1,3 +1,9 @@
+# rubyXL 3.4.x ships change_fill / change_font_color as convenience methods that
+# the base `require "rubyXL"` does not load; require them so per-company payslip
+# coloring works (same gotcha as ExcelSummaryGenerator).
+require "rubyXL"
+require "rubyXL/convenience_methods"
+
 class ExcelPayrollGenerator
   # Each payslip block is 27 rows tall: a REIMBURSEMENT row was added after
   # NIGHT DIFF PAY, pushing GROSS PAY..NET PAY down by one. All company templates
@@ -113,5 +119,51 @@ class ExcelPayrollGenerator
     update.call(r + 24, c,     "TOTAL DEDUCTIONS", "")
     update.call(r + 24, c + 1, p.total_deductions.to_f)
     update.call(r + 25, c + 1, peso(p.net_pay))
+
+    # --- COMPANY BRAND COLOR (tasteful accent) ---
+    # Color the company-name header text and fill the NET PAY cell with the
+    # company's brand color. Applied after values so the copied template style is
+    # preserved and only the fill/font color changes.
+    apply_brand_color(sheet, r, c, current_company_name, show_header)
+  end
+
+  # Fills the header company-name cell and the NET PAY cell with the company's
+  # brand color (text color is left untouched). No-op if the cells are missing so
+  # a mismatched template never crashes.
+  def apply_brand_color(sheet, r, c, company_name, show_header)
+    hex = brand_hex(company_name)
+
+    if show_header
+      # The header spans the slip's label + value columns (c+0 and c+1); c+2 is
+      # the white gap between slips, so leave it untouched.
+      [ c + 0, c + 1 ].each do |col|
+        cell = sheet[r + 0] && sheet[r + 0][col]
+        cell&.change_fill(hex)
+      end
+    end
+
+    # NET PAY row spans the label + value columns (c+0 and c+1); c+2 is the gap.
+    [ c + 0, c + 1 ].each do |col|
+      cell = sheet[r + 25] && sheet[r + 25][col]
+      next unless cell
+
+      cell.change_fill(hex)
+      cell.change_font_color("FFFFFF")
+    end
+  rescue StandardError
+    # Coloring is cosmetic — never let a styling quirk break the export.
+    nil
+  end
+
+  # Resolves a company's brand color to a 6-digit uppercase hex (no leading "#"),
+  # falling back to the app default. Memoized per generator run.
+  def brand_hex(company_name)
+    @brand_hex ||= {}
+    @brand_hex[company_name.to_s] ||= begin
+      color = Company.find_by(name: company_name)&.brand_color_or_default || Company::DEFAULT_BRAND_COLOR
+      h = color.to_s.delete("#")
+      h = h.chars.map { |ch| ch * 2 }.join if h.length == 3
+      h.ljust(6, "0")[0, 6].upcase
+    end
   end
 end

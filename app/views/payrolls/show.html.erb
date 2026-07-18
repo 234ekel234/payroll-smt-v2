@@ -16,12 +16,14 @@
     </div>
   </div>
 
-  <div class="card shadow-sm border-0 mx-auto" style="max-width: 850px;">
+  <% brand_color = company_brand_color(@payroll.employee.company) %>
+  <div class="card shadow-sm border-0 mx-auto" style="max-width: 850px; border-top: 6px solid <%= brand_color %> !important;">
     <div class="card-body p-5">
       <%# --- HEADER --- %>
       <div class="row mb-4">
         <div class="col-6">
-          <h2 class="fw-bold mb-0 text-primary">PAYSLIP</h2>
+          <h2 class="fw-bold mb-0" style="color: <%= brand_color %>;">PAYSLIP</h2>
+          <p class="text-muted mb-0 small text-uppercase fw-bold"><%= @payroll.employee.company %></p>
           <p class="text-muted mb-0 small">Payroll ID: #<%= @payroll.id %></p>
           <p class="text-muted small">Period: <%= @payroll.start_date&.strftime("%b %d") %> - <%= @payroll.end_date&.strftime("%b %d, %Y") %></p>
         </div>
@@ -67,8 +69,8 @@
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Late</small>
           <h5 class="mb-0 fw-bold <%= @late_mins.to_i.positive? ? "text-warning" : "" %>"><%= @late_mins / 60 %>h <%= @late_mins % 60 %>m</h5>
           <% if @late_mins.to_i.positive? %>
-            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Already reflected in Basic Pay — shown for reference, not deducted again">
-              ≈ <%= number_to_currency(@payroll.late_pay_equivalent(@late_mins), unit: "₱") %>
+            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Added into Basic Pay and deducted as a Late / UT line item below">
+              deducted as Late / UT
             </small>
           <% end %>
         </div>
@@ -77,7 +79,7 @@
       <div class="row g-5">
         <%# --- EARNINGS COLUMN --- %>
         <div class="col-md-6 border-end">
-          <h6 class="fw-bold border-bottom pb-2 text-uppercase small text-muted">Earnings Breakdown</h6>
+          <h6 class="fw-bold pb-2 text-uppercase small text-muted" style="border-bottom: 2px solid <%= brand_color %>;">Earnings Breakdown</h6>
           
           <div class="d-flex justify-content-between mb-2">
             <div>
@@ -122,7 +124,7 @@
             </div>
           <% end %>
 
-          <div class="d-flex justify-content-between fw-bold pt-2 border-top mt-3 bg-light p-2 rounded">
+          <div class="d-flex justify-content-between fw-bold pt-2 mt-3 bg-light p-2 rounded" style="border-left: 5px solid <%= brand_color %>;">
             <span>GROSS EARNINGS</span>
             <span><%= number_to_currency(@payroll.gross_pay || 0, unit: "₱") %></span>
           </div>
@@ -130,7 +132,7 @@
 
         <%# --- DEDUCTIONS COLUMN --- %>
         <div class="col-md-6">
-          <h6 class="fw-bold border-bottom pb-2 text-uppercase small text-muted">Deductions Breakdown</h6>
+          <h6 class="fw-bold pb-2 text-uppercase small text-muted" style="border-bottom: 2px solid <%= brand_color %>;">Deductions Breakdown</h6>
           
           <%# Phase 4: render every deduction from line items (single source of truth) %>
           <% line_items = @payroll.deduction_line_items %>
@@ -171,7 +173,7 @@
       </div>
 
       <%# --- NET PAY FOOTER --- %>
-      <div class="mt-5 p-4 bg-dark text-white rounded text-center shadow-lg">
+      <div class="mt-5 p-4 text-white rounded text-center shadow-lg" style="background-color: <%= brand_color %>;">
         <h6 class="text-uppercase small mb-1 opacity-75">Net Take Home Pay</h6>
         <h1 class="display-4 fw-bold mb-0"><%= number_to_currency(@payroll.net_pay || 0, unit: "₱") %></h1>
         <small class="opacity-50">Generated: <%= @payroll.processed_at&.strftime("%m/%d/%Y %I:%M %p") || "—" %></small>
