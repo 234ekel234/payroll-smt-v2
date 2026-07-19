@@ -210,3 +210,48 @@ body {
 /* ---------- Misc ---------- */
 .app-footer { color: var(--app-muted); font-size: .8rem; padding: 2rem 0 1.5rem; text-align: center; }
 a { text-decoration-thickness: 1px; }
+
+/* ---------- Responsive "stacked card" tables (mobile) ---------- */
+/* Applies to tables tagged `.table-stack`: below md the rows become cards and
+   each cell shows its column name (from data-label) on the left. */
+@media (max-width: 767.98px) {
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+
+  .table-stack tr {
+    margin: .75rem;
+    border: 1px solid var(--app-border);
+    border-radius: .6rem;
+    padding: .35rem .85rem;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+
+  .table-stack td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: right !important;
+    border: 0;
+    border-bottom: 1px solid var(--app-border);
+    padding: .5rem 0;
+  }
+  .table-stack td:last-child { border-bottom: 0; }
+
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: .68rem;
+    letter-spacing: .02em;
+    color: var(--app-muted);
+    text-align: left;
+    margin-right: 1rem;
+  }
+
+  /* Primary (name/company) sits as the card header; actions span full width. */
+  .table-stack td.stack-primary,
+  .table-stack td.stack-actions { display: block; text-align: left !important; }
+  .table-stack td.stack-primary { border-bottom: 2px solid var(--app-border); padding-top: .25rem; }
+  .table-stack td.stack-actions > div { justify-content: flex-start !important; }
+}

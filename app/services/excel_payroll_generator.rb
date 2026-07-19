@@ -143,12 +143,13 @@ class ExcelPayrollGenerator
     end
 
     # NET PAY row spans the label + value columns (c+0 and c+1); c+2 is the gap.
+    text = Company.readable_text_color(hex, dark: "000000", light: "FFFFFF")
     [ c + 0, c + 1 ].each do |col|
       cell = sheet[r + 25] && sheet[r + 25][col]
       next unless cell
 
       cell.change_fill(hex)
-      cell.change_font_color("FFFFFF")
+      cell.change_font_color(text)
     end
   rescue StandardError
     # Coloring is cosmetic — never let a styling quirk break the export.

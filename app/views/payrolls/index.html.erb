@@ -133,12 +133,55 @@
     </div>
   </div>
 
+  <%# ACTIVE FILTER CHIPS %>
+  <% active_companies = Array(params[:companies]).reject(&:blank?) %>
+  <% active_method    = params[:payment_method].presence %>
+  <% if active_companies.any? || active_method %>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="small text-muted text-uppercase fw-bold">Filters:</span>
+      <% active_companies.each do |co| %>
+        <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date, payment_method: active_method, companies: active_companies - [ co ]),
+              class: "badge rounded-pill bg-primary-subtle text-primary-emphasis text-decoration-none d-inline-flex align-items-center gap-1" do %>
+          <i class="bi bi-building"></i> <%= co %> <i class="bi bi-x-lg"></i>
+        <% end %>
+      <% end %>
+      <% if active_method %>
+        <% method_label = PaymentMethod.find_by(key: active_method)&.label || active_method %>
+        <%= link_to payrolls_path(start_date: @start_date, end_date: @end_date, companies: active_companies),
+              class: "badge rounded-pill bg-info-subtle text-info-emphasis text-decoration-none d-inline-flex align-items-center gap-1" do %>
+          <i class="bi bi-wallet2"></i> <%= method_label %> <i class="bi bi-x-lg"></i>
+        <% end %>
+      <% end %>
+      <%= link_to "Clear all", payrolls_path(start_date: @start_date, end_date: @end_date), class: "small text-decoration-none text-muted" %>
+    </div>
+  <% end %>
+
   <%# PAYROLL TABLE SECTION %>
-  <div class="card shadow-sm border-0">
+  <div class="card shadow-sm border-0" data-controller="bulk-select">
+    <%# BULK ACTION BAR (shown when rows are selected) %>
+    <% if can_manage_operations? %>
+      <div class="card-header bg-primary-subtle d-none justify-content-between align-items-center" data-bulk-select-target="bar">
+        <span class="fw-semibold small"><span data-bulk-select-target="count">0</span> selected</span>
+        <div class="btn-group btn-group-sm shadow-sm">
+          <%= link_to "#", target: "_blank", rel: "noopener", class: "btn btn-outline-primary", data: { "bulk-select-target": "action", "base-url": bulk_print_payrolls_path(format: :pdf, start_date: @start_date, end_date: @end_date, companies: params[:companies], payment_method: params[:payment_method]) } do %>
+            <i class="bi bi-printer"></i> Print Selected
+          <% end %>
+          <%= link_to "#", class: "btn btn-outline-success", data: { "bulk-select-target": "action", "base-url": bulk_print_payrolls_path(format: :xlsx, start_date: @start_date, end_date: @end_date, companies: params[:companies], payment_method: params[:payment_method]) } do %>
+            <i class="bi bi-file-earmark-excel"></i> Export Selected
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 table-stack">
         <thead class="table-light text-nowrap">
           <tr>
+            <% if can_manage_operations? %>
+              <th class="ps-3" style="width: 2.5rem;">
+                <input type="checkbox" class="form-check-input" data-bulk-select-target="all" data-action="change->bulk-select#toggleAll" title="Select all">
+              </th>
+            <% end %>
             <th class="ps-3">Employee / Company</th>
             <th class="text-center">Bank</th>
             <th>Period</th>
@@ -152,24 +195,29 @@
           <% if @payrolls.any? %>
             <% @payrolls.each do |payroll| %>
               <tr>
-                <td class="ps-3">
+                <% if can_manage_operations? %>
+                  <td class="ps-3 stack-check" data-label="Select">
+                    <input type="checkbox" class="form-check-input" value="<%= payroll.id %>" data-bulk-select-target="checkbox" data-action="change->bulk-select#update">
+                  </td>
+                <% end %>
+                <td class="ps-3 stack-primary">
                   <div class="fw-bold text-primary"><%= payroll.employee.name %></div>
                   <span class="badge bg-secondary-subtle text-secondary small" style="font-size: 0.65rem;"><%= payroll.employee.company %></span>
                 </td>
-                <td class="text-center">
+                <td class="text-center" data-label="Bank">
                   <% meta = payroll.employee.payment_method_meta %>
                   <span class="small <%= meta[:color] %>"><%= meta[:label] %></span>
                 </td>
-                <td>
+                <td data-label="Period">
                   <span class="small text-nowrap badge bg-light text-dark border">
                     <%= payroll.start_date&.strftime("%b %d") %> - <%= payroll.end_date&.strftime("%b %d, %Y") %>
                   </span>
                 </td>
-                <td class="text-end fw-semibold"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
-                <td class="text-end text-danger">-<%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
-                <td class="text-end fw-bold text-success"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
-                
-                <td class="text-end pe-3">
+                <td class="text-end fw-semibold" data-label="Gross Pay"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
+                <td class="text-end text-danger" data-label="Deductions">-<%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
+                <td class="text-end fw-bold text-success" data-label="Net Pay"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
+
+                <td class="text-end pe-3 stack-actions">
                   <div class="d-flex justify-content-end align-items-center gap-2 flex-nowrap">
                     <div class="btn-group btn-group-sm shadow-sm">
                       <%= link_to payroll_path(payroll), class: "btn btn-outline-secondary" do %>
@@ -191,7 +239,7 @@
               </tr>
             <% end %>
           <% else %>
-            <tr><td colspan="7" class="text-center py-5 text-muted">No records found for this period.</td></tr>
+            <tr><td colspan="<%= can_manage_operations? ? 8 : 7 %>" class="text-center py-5 text-muted">No records found for this period.</td></tr>
           <% end %>
         </tbody>
       </table>

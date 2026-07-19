@@ -173,7 +173,7 @@
       </div>
 
       <%# --- NET PAY FOOTER --- %>
-      <div class="mt-5 p-4 text-white rounded text-center shadow-lg" style="background-color: <%= brand_color %>;">
+      <div class="mt-5 p-4 rounded text-center shadow-lg" style="background-color: <%= brand_color %>; color: <%= Company.readable_text_color(brand_color) %>;">
         <h6 class="text-uppercase small mb-1 opacity-75">Net Take Home Pay</h6>
         <h1 class="display-4 fw-bold mb-0"><%= number_to_currency(@payroll.net_pay || 0, unit: "₱") %></h1>
         <small class="opacity-50">Generated: <%= @payroll.processed_at&.strftime("%m/%d/%Y %I:%M %p") || "—" %></small>
