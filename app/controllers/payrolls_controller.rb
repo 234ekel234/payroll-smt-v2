@@ -169,6 +169,12 @@ class PayrollsController < ApplicationController
     query = Payroll.includes(:employee, payroll_deductions: :deduction)
                    .where(start_date: @start_date..@end_date)
 
+    # Bulk-select: when specific rows are chosen, restrict to them (still within
+    # the period + other filters, which the selected rows already satisfy).
+    if params[:payroll_ids].present?
+      query = query.where(id: Array(params[:payroll_ids]))
+    end
+
     if params[:companies].present?
       query = query.joins(:employee).where(employees: { company: params[:companies] })
     end
