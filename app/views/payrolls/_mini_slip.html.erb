@@ -36,7 +36,7 @@
   </div>
 
   <%# 4. Final Net Pay Bar %>
-  <div class="text-white" style="background-color: <%= brand_color %>; display: flex; justify-content: space-between; font-size: 11px; padding: 1px 3px;">
+  <div style="background-color: <%= brand_color %>; color: <%= Company.readable_text_color(brand_color) %>; display: flex; justify-content: space-between; font-size: 11px; padding: 1px 3px;">
     <strong>NET PAY:</strong>
     <strong>P <%= number_to_currency(payroll.net_pay, unit: "") %></strong>
   </div>

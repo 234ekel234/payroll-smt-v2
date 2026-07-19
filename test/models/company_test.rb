@@ -19,4 +19,19 @@ class CompanyTest < ActiveSupport::TestCase
     assert_not company.valid?
     assert_includes company.errors[:brand_color].join, "hex color"
   end
+
+  test "readable_text_color picks white on dark and black on light backgrounds" do
+    assert_equal "#ffffff", Company.readable_text_color("#4f46e5") # indigo (dark)
+    assert_equal "#ffffff", Company.readable_text_color("#000000") # black
+    assert_equal "#000000", Company.readable_text_color("#ffff00") # yellow (light)
+    assert_equal "#000000", Company.readable_text_color("#ffffff") # white
+    assert_equal "#000000", Company.readable_text_color("#fff")    # 3-digit expands
+  end
+
+  test "readable_text_color honors custom dark/light formats and bad input" do
+    assert_equal "000000", Company.readable_text_color("#ffff00", dark: "000000", light: "FFFFFF")
+    assert_equal "FFFFFF", Company.readable_text_color("#4f46e5", dark: "000000", light: "FFFFFF")
+    # Unparseable input falls back to the light value.
+    assert_equal "#ffffff", Company.readable_text_color("nope")
+  end
 end
