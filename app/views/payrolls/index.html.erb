@@ -136,7 +136,7 @@
   <%# PAYROLL TABLE SECTION %>
   <div class="card shadow-sm border-0">
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 table-stack">
         <thead class="table-light text-nowrap">
           <tr>
             <th class="ps-3">Employee / Company</th>
@@ -152,24 +152,24 @@
           <% if @payrolls.any? %>
             <% @payrolls.each do |payroll| %>
               <tr>
-                <td class="ps-3">
+                <td class="ps-3 stack-primary">
                   <div class="fw-bold text-primary"><%= payroll.employee.name %></div>
                   <span class="badge bg-secondary-subtle text-secondary small" style="font-size: 0.65rem;"><%= payroll.employee.company %></span>
                 </td>
-                <td class="text-center">
+                <td class="text-center" data-label="Bank">
                   <% meta = payroll.employee.payment_method_meta %>
                   <span class="small <%= meta[:color] %>"><%= meta[:label] %></span>
                 </td>
-                <td>
+                <td data-label="Period">
                   <span class="small text-nowrap badge bg-light text-dark border">
                     <%= payroll.start_date&.strftime("%b %d") %> - <%= payroll.end_date&.strftime("%b %d, %Y") %>
                   </span>
                 </td>
-                <td class="text-end fw-semibold"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
-                <td class="text-end text-danger">-<%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
-                <td class="text-end fw-bold text-success"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
-                
-                <td class="text-end pe-3">
+                <td class="text-end fw-semibold" data-label="Gross Pay"><%= number_to_currency(payroll.gross_pay, unit: "₱") %></td>
+                <td class="text-end text-danger" data-label="Deductions">-<%= number_to_currency(payroll.total_deductions, unit: "₱") %></td>
+                <td class="text-end fw-bold text-success" data-label="Net Pay"><%= number_to_currency(payroll.net_pay, unit: "₱") %></td>
+
+                <td class="text-end pe-3 stack-actions">
                   <div class="d-flex justify-content-end align-items-center gap-2 flex-nowrap">
                     <div class="btn-group btn-group-sm shadow-sm">
                       <%= link_to payroll_path(payroll), class: "btn btn-outline-secondary" do %>
