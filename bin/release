@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Build and publish a multi-arch payroll_system image to Docker Hub.
+#
+# Multi-arch (linux/amd64 + linux/arm64) means ONE tag runs everywhere:
+#   - linux/amd64 -> Intel/AMD cloud servers AND Windows (Docker Desktop/WSL2)
+#   - linux/arm64 -> Apple Silicon, AWS Graviton, Raspberry Pi
+#
+# Usage:
+#   bin/release v5.3.0            # build + push :v5.3.0 and :latest
+#   bin/release v5.3.0 --no-latest
+#
+set -euo pipefail
+
+IMAGE="234ekel234/payroll_system"
+PLATFORMS="linux/amd64,linux/arm64"
+
+VERSION="${1:-}"
+if [[ -z "$VERSION" ]]; then
+  echo "Usage: bin/release <version>   e.g. bin/release v5.3.0" >&2
+  exit 1
+fi
+
+TAGS=(-t "${IMAGE}:${VERSION}")
+if [[ "${2:-}" != "--no-latest" ]]; then
+  TAGS+=(-t "${IMAGE}:latest")
+fi
+
+# Ensure a buildx builder capable of multi-platform builds exists.
+if ! docker buildx inspect payroll_builder >/dev/null 2>&1; then
+  docker buildx create --name payroll_builder --use
+else
+  docker buildx use payroll_builder
+fi
+
+echo "Building ${IMAGE}:${VERSION} for ${PLATFORMS} and pushing to Docker Hub..."
+echo "(run 'docker login' first if you haven't)"
+
+# buildx builds a multi-arch manifest that can't be --load'ed locally, so it
+# pushes straight to the registry.
+docker buildx build --platform "${PLATFORMS}" "${TAGS[@]}" --push .
+
+echo
+echo "Done. Next:"
+echo "  1. Bump docker-compose.yml image to ${IMAGE}:${VERSION}"
+echo "  2. On the server: docker compose pull web && docker compose up -d"
+echo "  3. Run migrations: docker compose exec web rails db:migrate"

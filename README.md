@@ -113,3 +113,34 @@ When a new version is available on Docker Hub:
 docker compose pull web
 docker compose up -d
 ```
+
+> **Note:** if a release adds a database migration, also run
+> `docker compose exec web rails db:migrate` after `up -d`.
+
+## Releasing a New Version (Maintainers)
+
+The app image is published to Docker Hub as `234ekel234/payroll_system`.
+Use the helper script — it builds a **multi-architecture** image so one tag
+runs everywhere:
+
+- `linux/amd64` → Intel/AMD cloud servers **and Windows** (Docker Desktop / WSL2)
+- `linux/arm64` → Apple Silicon, AWS Graviton, Raspberry Pi
+
+```bash
+# one-time per machine
+docker login
+
+# build both arches, tag :<version> + :latest, and push to Docker Hub
+bin/release v5.3.0
+```
+
+`bin/release` requires Docker `buildx` (bundled with Docker Desktop) and
+auto-creates a reusable `payroll_builder` builder on first run. Pass
+`--no-latest` to publish only the version tag.
+
+After a successful push:
+
+1. Bump the `web` image tag in `docker-compose.yml` to the new version.
+2. Commit: `git commit -am "release: bump web image to v5.3.0"`.
+3. On the server: `docker compose pull web && docker compose up -d`
+   (and `docker compose exec web rails db:migrate` if the release adds a migration).
