@@ -52,6 +52,74 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     assert_equal 0, result[:late_minutes]
   end
 
+  test "early clock-out sets undertime_minutes" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "16:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 60, result[:undertime_minutes]
+    assert_equal 420, result[:total_work_minutes]
+  end
+
+  test "undertime has no grace period and counts from the first minute" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "16:55")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 5, result[:undertime_minutes]
+  end
+
+  test "undertime excludes the unpaid break" do
+    # Out at 11:00 — the raw gap to 17:00 is 360 min, but the 12:00-13:00 break
+    # was never paid, so only 300 paid minutes were actually lost.
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "11:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 300, result[:undertime_minutes]
+    assert_equal 180, result[:total_work_minutes]
+  end
+
+  test "late excludes the unpaid break" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "14:00", clock_out: "17:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 300, result[:late_minutes]
+    assert_equal 180, result[:total_work_minutes]
+  end
+
+  test "late plus undertime equals the paid minutes lost" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "09:00", clock_out: "16:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 60, result[:late_minutes]
+    assert_equal 60, result[:undertime_minutes]
+    assert_equal 480 - result[:late_minutes] - result[:undertime_minutes],
+                 result[:total_work_minutes]
+  end
+
+  test "overtime past shift end produces no undertime" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "18:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:undertime_minutes]
+  end
+
+  test "rest day work logs no late or undertime" do
+    # Saturday — outside work_days, so there is no scheduled salary to restore.
+    dtr = make_dtr(date: "2026-05-09", clock_in: "10:00", clock_out: "15:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:late_minutes]
+    assert_equal 0, result[:undertime_minutes]
+  end
+
+  test "holiday work logs no late or undertime" do
+    Holiday.create!(name: "Test Holiday", date: Date.parse("2026-05-05"), holiday_type: "regular")
+    dtr = make_dtr(date: "2026-05-05", clock_in: "10:00", clock_out: "15:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:late_minutes]
+    assert_equal 0, result[:undertime_minutes]
+  end
+
   test "overtime requires more than 30 minutes past shift end" do
     # 30 min past — should NOT qualify
     dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "17:30")

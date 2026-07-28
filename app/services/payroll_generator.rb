@@ -72,13 +72,15 @@ class PayrollGenerator
       slice.update_column(:pay, slice_money.round(2))
     end
 
-    # 2b. Restore lateness to a "whole" basic pay. A late clock-in logs fewer paid
-    # minutes, so basic_pay is already reduced by the tardiness. Add that value back
-    # here (so gross reflects the full scheduled day) and deduct it explicitly as a
-    # "Late / UT" line item below. Net-neutral, but the payslip shows the whole
-    # salary minus an itemized late deduction, and statutory bases sit on full pay.
-    late_minutes  = period_dtrs.sum(:late_minutes).to_i
-    late_ut_value = (late_minutes * hourly_rate / 60.0).round(2)
+    # 2b. Restore tardiness to a "whole" basic pay. A late clock-in or an early
+    # clock-out logs fewer paid minutes, so basic_pay is already reduced by both.
+    # Add that value back here (so gross reflects the full scheduled day) and deduct
+    # it explicitly as a "Late / UT" line item below. Net-neutral, but the payslip
+    # shows the whole salary minus an itemized deduction, and statutory bases sit on
+    # full pay. The slicer counts these only on ordinary scheduled work days, so this
+    # always restores at the plain hourly rate.
+    tardy_minutes = period_dtrs.sum(:late_minutes).to_i + period_dtrs.sum(:undertime_minutes).to_i
+    late_ut_value = (tardy_minutes * hourly_rate / 60.0).round(2)
     totals[:basic_pay] += late_ut_value
 
     # 3. Regular holiday pay for absent-but-eligible employees

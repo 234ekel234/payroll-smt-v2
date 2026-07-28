@@ -111,7 +111,7 @@ class DailyTimeRecordsController < ApplicationController
   def daily_time_record_params
     params.require(:daily_time_record).permit(
       :employee_id, :date, :clock_in, :clock_out,
-      :abnormal_situation, :late_minutes, :overtime_minutes,
+      :abnormal_situation, :late_minutes, :undertime_minutes, :overtime_minutes,
       :night_diff_minutes, :holiday_minutes, :total_work_minutes
     )
   end

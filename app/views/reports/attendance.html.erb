@@ -49,8 +49,8 @@
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-2"><%= stat_tile "Present", @stats[:present], icon: "check-circle", accent: "#10b981" %></div>
       <div class="col-6 col-md-2"><%= stat_tile "Absent", @stats[:absent], icon: "x-circle", accent: "#ef4444" %></div>
-      <div class="col-6 col-md-2"><%= stat_tile "Late (times)", @stats[:late_count], icon: "alarm", accent: "#f59e0b" %></div>
-      <div class="col-6 col-md-2"><%= stat_tile "Late (mins)", @stats[:late_minutes], icon: "stopwatch", accent: "#f59e0b" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Late/UT (times)", @stats[:late_count], icon: "alarm", accent: "#f59e0b" %></div>
+      <div class="col-6 col-md-2"><%= stat_tile "Late/UT (mins)", @stats[:late_minutes], icon: "stopwatch", accent: "#f59e0b" %></div>
       <div class="col-6 col-md-2"><%= stat_tile "Work Hrs", @stats[:work_hours], icon: "clock", accent: "#4f46e5" %></div>
       <div class="col-6 col-md-2"><%= stat_tile "OT Hrs", @stats[:ot_hours], icon: "plus-circle", accent: "#0ea5e9" %></div>
     </div>
@@ -77,6 +77,9 @@
                 <span class="cal-daynum"><%= d[:date].day %></span>
                 <% if d[:dtr]&.late_minutes.to_i.positive? %>
                   <span class="badge bg-warning text-dark" style="font-size:.6rem;">Late <%= d[:dtr].late_minutes %>m</span>
+                <% end %>
+                <% if d[:dtr]&.undertime_minutes.to_i.positive? %>
+                  <span class="badge bg-warning text-dark" style="font-size:.6rem;">UT <%= d[:dtr].undertime_minutes %>m</span>
                 <% end %>
               </div>
 

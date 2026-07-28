@@ -27,6 +27,7 @@ class PayrollsController < ApplicationController
       d.clock_out && d.clock_in ? ((d.clock_out - d.clock_in) / 60).to_i : 0
     }
     @late_mins           = DailyTimeRecord.where(id: dtr_ids).sum(:late_minutes)
+    @ut_mins             = DailyTimeRecord.where(id: dtr_ids).sum(:undertime_minutes)
 
     respond_to do |format|
       format.html

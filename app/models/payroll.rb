@@ -84,20 +84,31 @@ class Payroll < ApplicationRecord
   def late_ut_amount;      deduction_amount("Late / UT");    end
   def overpayment;         deduction_amount("Overpayment");  end
 
-  # --- TARDINESS (DISPLAY-ONLY) ---
-  # Pay is minute-based, so lateness is ALREADY reflected in basic_pay (a late
-  # clock-in simply logs fewer paid minutes). These helpers surface the tardiness
-  # for transparency on the payslip — they are NOT an additional deduction.
+  # --- TARDINESS ---
+  # Minute counts behind the "Late / UT" line. The generator adds their peso value
+  # back into basic_pay and deducts the same amount, so these are the attendance
+  # explanation for that line, not a second deduction. Counted on ordinary scheduled
+  # work days only (see TimeSlicerService#scheduled_work_day?).
 
   # Total late minutes across the period's daily time records.
   def late_minutes_total
     daily_time_records.sum(:late_minutes)
   end
 
+  # Total undertime (early-out) minutes across the period's daily time records.
+  def undertime_minutes_total
+    daily_time_records.sum(:undertime_minutes)
+  end
+
+  # Late + undertime — the basis of the "Late / UT" deduction.
+  def tardy_minutes_total
+    late_minutes_total + undertime_minutes_total
+  end
+
   # Peso value of the tardiness, using the same 8-hour/day basis as pay generation
   # (basic_rate ÷ 8 hrs ÷ 60 min). Pass a precomputed minute count to avoid a
   # second query when the caller already has it.
-  def late_pay_equivalent(minutes = late_minutes_total)
+  def late_pay_equivalent(minutes = tardy_minutes_total)
     per_minute = daily_rate.to_f / 8.0 / 60.0
     (minutes.to_i * per_minute).round(2)
   end

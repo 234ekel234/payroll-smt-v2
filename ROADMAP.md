@@ -112,6 +112,19 @@ Known gaps (from spec review):
 - [x] `ThirteenthMonthCalculator` — total basic pay for the calendar year ÷ 12 (PH standard; basic excludes allowances/OT/premiums/ND)
 - [x] Report at `/thirteenth_month_report` (year + company filter, per-employee + totals), under a new Reports nav menu
 
+### 8. Tardiness Restore at the Day's Multiplier
+**Status:** 💡 Idea / needs scoping · **Priority:** Low
+
+Today late/undertime minutes are counted **only on ordinary scheduled work days** — `TimeSlicerService#scheduled_work_day?` returns 0 on rest days and holidays, so premium days get no `"Late / UT"` line at all. That keeps gross truthful and the SSS base honest, at the cost of an inconsistent-looking payslip (someone late on Dec 25 shows no deduction line).
+
+The alternative is to restore the forfeited pay **at the rate it would have been earned at**:
+
+- [ ] Price the counterfactual full shift (run the slicer over `shift_start..shift_end`) and diff the money against the actual slices
+- [ ] Split the add-back into the matching bucket — `holiday_pay` / `rest_day_pay` / `night_diff_pay`, not just `basic_pay`
+- [ ] Handle the compound cases the naive version gets wrong: late at shift start vs. undertime at shift end carrying different multipliers on the same day, undertime eating into 22:00+ night-diff hours, midnight crossings into a different holiday type
+
+_Note: **net pay is identical either way** — the add-back and the deduction cancel. This is purely about how gross is presented and, downstream, next month's SSS base (which uses last month's gross). Only worth building if the client wants a Late / UT line on every tardy day regardless of day type. The current guard is a strict subset, so nothing gets thrown away._
+
 ---
 
 ## Backlog / Ideas
@@ -128,6 +141,7 @@ Known gaps (from spec review):
 
 Record notable changes here as they land (newest first).
 
+- **2026-07-29** — **Undertime joins the whole-salary treatment**. Early clock-outs are now tracked (`undertime_minutes` on `daily_time_records`, `TimeSlicerService#calculate_undertime`, **no grace period** — unlike late's 5 minutes, every minute short of shift end counts) and folded into the **same** `"Late / UT"` line — the generator restores `(late + undertime) × rate/8/60` into `basic_pay` and deducts it, so net is unchanged and gross shows the whole scheduled day at both ends of the shift. Two correctness fixes to the shared minute count, which drives a real peso deduction: it now **excludes the unpaid break** (an 11:00 clock-out on an 8–17/12–13 shift is 300 lost minutes, not 360) and returns **0 on rest days and holidays** (no scheduled salary exists to restore; the old late path inflated gross — and the SSS base — for premium hours never owed). Surfaced on the payslip tile (now "Late / UT" with a late/UT split), the DTR show + index, and the attendance report. Restoring at the day's multiplier instead is §8. 12 tests; suite green (270).
 - **2026-07-18** — **Per-company payslip colors**. Companies gain a **brand color** (`brand_color` on `companies`, native color picker on the company form, validated as hex, app-indigo default). The color threads through the payslip's header banner, section separators, GROSS/NET accents on all three web/PDF surfaces — on-screen (`show`), PDF (`_payslip`), and bulk print (`_mini_slip`) — via a memoized `company_brand_color` helper mirroring `company_logo_path`. Excel payslip deferred (template-based). 3 tests; suite green (252).
 - **2026-07-18** — **Late as whole-salary + explicit deduction (net-neutral)**. Payslips now show the **full scheduled salary** with lateness itemized as a `"Late / UT"` deduction instead of a quietly-reduced basic pay. `PayrollGenerator` adds the late-minute value back into `basic_pay` (so gross reflects the whole day) and `Payroll#apply_late_ut_deduction` posts a matching `:adjustment` line — take-home is **identical** to the old minute-based net. The line round-trips through the edit form's new **Late / UT** field (permitted in `amount_field_params`), like Cash Advance. Restores late clock-in only (undertime isn't tracked as minutes); statutory bases (PHIC/HDMF on `rate×26`, SSS on last month's gross) now sit on the whole salary. The payslip's late tile drops its "≈ ₱X" reference (now a real line). 4 tests; suite green (249).
 - **2026-07-11** — **Cash advances: pause/skip, edit, and cash-loan categorization**. Added **Pause/Resume** (indefinite) and **Skip next** (one period, auto-resumes; re-generation-safe via a `skipped_until` date) from the employee profile, with Paused/Skips-next badges. Active advances are now **editable** (installment amount + description anytime; principal only before any collection, then locked). Installments now post as a **Cash Loan** (`category: :cash_advance`, exact "Cash Advance" label) instead of a misc/standard line, and the payroll edit Miscellaneous section shows only ad-hoc standard rows.

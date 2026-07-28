@@ -143,9 +143,11 @@
                 <td>
                   <% if dtr.abnormal_situation == "Absence" %>
                     <span class="badge bg-danger px-2 rounded-pill small shadow-sm">Absence</span>
-                  <% elsif dtr.late_minutes.to_i > 0 %>
+                  <% elsif dtr.late_minutes.to_i > 0 || dtr.undertime_minutes.to_i > 0 %>
                     <span class="text-warning fw-bold small" style="font-size: 0.75rem;">
-                      <i class="bi bi-exclamation-circle"></i> Late <%= dtr.late_minutes %>m
+                      <i class="bi bi-exclamation-circle"></i>
+                      <%= "Late #{dtr.late_minutes}m" if dtr.late_minutes.to_i > 0 %>
+                      <%= "UT #{dtr.undertime_minutes}m" if dtr.undertime_minutes.to_i > 0 %>
                     </span>
                   <% else %>
                     <span class="text-success small"><i class="bi bi-check-circle-fill"></i> Normal</span>

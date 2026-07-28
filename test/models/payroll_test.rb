@@ -59,15 +59,20 @@ class PayrollTest < ActiveSupport::TestCase
     assert_equal 0.0,  payroll.late_pay_equivalent(0)
   end
 
-  test "late_minutes_total sums late minutes across the period's DTRs" do
+  test "tardiness totals sum late and undertime across the period's DTRs" do
     payroll = payrolls(:one)
     dtr = payroll.employee.daily_time_records.create!(
       date: payroll.start_date, clock_in: "2026-01-08 08:00", clock_out: "2026-01-08 17:00"
     )
-    dtr.update_column(:late_minutes, 25) # bypass slicer recompute for a deterministic value
+    # bypass the slicer recompute for deterministic values
+    dtr.update_columns(late_minutes: 25, undertime_minutes: 15)
+    payroll.reload
 
-    assert_equal 25, payroll.reload.late_minutes_total
-    assert_equal payroll.late_pay_equivalent(25), payroll.late_pay_equivalent
+    assert_equal 25, payroll.late_minutes_total
+    assert_equal 15, payroll.undertime_minutes_total
+    assert_equal 40, payroll.tardy_minutes_total
+    # late_pay_equivalent defaults to the combined figure behind the Late / UT line
+    assert_equal payroll.late_pay_equivalent(40), payroll.late_pay_equivalent
   end
 
   # --- Late as an explicit, net-neutral deduction ---

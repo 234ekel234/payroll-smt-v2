@@ -52,6 +52,64 @@ class PayrollGeneratorLateTest < ActiveSupport::TestCase
     assert_in_delta expected_net, payroll.net_pay, 0.05
   end
 
+  test "early clock-out is added back into basic pay and deducted as a Late / UT line" do
+    # Out 60 min early (16:00) — 420 of the day's 480 paid minutes worked.
+    @employee.daily_time_records.create!(
+      date: @date,
+      clock_in:  Time.zone.local(2026, 1, 5, 8, 0),
+      clock_out: Time.zone.local(2026, 1, 5, 16, 0)
+    )
+
+    hourly_rate  = @employee.basic_rate.to_f / 8.0
+    expected_ut  = (60 * hourly_rate / 60.0).round(2)
+
+    payroll = generate!
+
+    assert_in_delta @employee.basic_rate.to_f, payroll.basic_pay, 0.05
+
+    ut_line = payroll.payroll_deductions.find_by(label: "Late / UT")
+    assert_not_nil ut_line, "expected a Late / UT deduction line"
+    assert_in_delta expected_ut, ut_line.amount, 0.05
+
+    minute_based_basic = (420 / 60.0) * hourly_rate
+    expected_net = minute_based_basic + @employee.allowance_per_day.to_f
+    assert_in_delta expected_net, payroll.net_pay, 0.05
+  end
+
+  test "late and undertime combine into a single Late / UT line" do
+    @employee.daily_time_records.create!(
+      date: @date,
+      clock_in:  Time.zone.local(2026, 1, 5, 9, 0),
+      clock_out: Time.zone.local(2026, 1, 5, 16, 0)
+    )
+
+    hourly_rate = @employee.basic_rate.to_f / 8.0
+    payroll     = generate!
+
+    assert_equal 1, payroll.payroll_deductions.where(label: "Late / UT").count
+    # 60 late + 60 undertime restored at the plain hourly rate.
+    assert_in_delta (120 * hourly_rate / 60.0).round(2),
+                    payroll.payroll_deductions.find_by(label: "Late / UT").amount, 0.05
+    assert_in_delta @employee.basic_rate.to_f, payroll.basic_pay, 0.05
+
+    expected_net = (360 / 60.0) * hourly_rate + @employee.allowance_per_day.to_f
+    assert_in_delta expected_net, payroll.net_pay, 0.05
+  end
+
+  test "rest day work produces no Late / UT line" do
+    saturday = Date.new(2026, 1, 10)
+    @start_date = @end_date = saturday
+    @employee.daily_time_records.create!(
+      date: saturday,
+      clock_in:  Time.zone.local(2026, 1, 10, 10, 0),
+      clock_out: Time.zone.local(2026, 1, 10, 15, 0)
+    )
+
+    payroll = generate!
+    assert_nil payroll.payroll_deductions.find_by(label: "Late / UT")
+    assert_in_delta 0.0, payroll.basic_pay.to_f, 0.05, "rest-day pay does not land in basic"
+  end
+
   test "no Late / UT line when the employee is on time" do
     @employee.daily_time_records.create!(
       date: @date,

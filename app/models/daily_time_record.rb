@@ -31,6 +31,7 @@ class DailyTimeRecord < ApplicationRecord
 
     # Assign Totals
     self.late_minutes        = summary[:late_minutes]
+    self.undertime_minutes   = summary[:undertime_minutes]
     self.overtime_minutes    = summary[:overtime_minutes]
     self.night_diff_minutes  = summary[:night_diff_minutes]
     self.holiday_minutes     = summary[:holiday_minutes]
@@ -51,6 +52,7 @@ class DailyTimeRecord < ApplicationRecord
   def build_abnormal_string(summary)
     issues = []
     issues << "Late"    if (late_minutes || 0) > 0
+    issues << "UT"      if (undertime_minutes || 0) > 0
     issues << "OT"      if (overtime_minutes || 0) > 0
     issues << "Holiday" if (holiday_minutes || 0) > 0
     issues << "Absent"  if summary[:total_work_minutes] == 0

@@ -60,7 +60,8 @@
                 ["Total Work", @daily_time_record.time_slices.sum(:minutes), "text-dark"],
                 ["Overtime", @daily_time_record.time_slices.where(overtime: true).sum(:minutes), "text-primary"],
                 ["Holiday", @daily_time_record.time_slices.where(holiday: true).sum(:minutes), "text-warning-emphasis"],
-                ["Late", @daily_time_record.late_minutes, "text-danger"]
+                ["Late", @daily_time_record.late_minutes, "text-danger"],
+                ["Undertime", @daily_time_record.undertime_minutes, "text-danger"]
               ]
             %>
             <% summary_items.each do |label, mins, css| %>

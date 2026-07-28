@@ -37,8 +37,8 @@ class ReportsController < ApplicationController
     @stats = {
       present:      @days.count { |d| d[:status] == :present },
       absent:       @days.count { |d| d[:status] == :absent },
-      late_count:   records.count { |r| r.late_minutes.to_i.positive? },
-      late_minutes: records.sum { |r| r.late_minutes.to_i },
+      late_count:   records.count { |r| r.late_minutes.to_i.positive? || r.undertime_minutes.to_i.positive? },
+      late_minutes: records.sum { |r| r.late_minutes.to_i + r.undertime_minutes.to_i },
       ot_hours:     (records.sum { |r| r.overtime_minutes.to_i } / 60.0).round(1),
       work_hours:   (records.sum { |r| worked_minutes(r) } / 60.0).round(1)
     }

@@ -113,3 +113,13 @@ features:
     tasks:
       - { text: "YTD earnings computation", done: true }
       - { text: "Report with filters + totals", done: true }
+
+  - name: "Tardiness restore at the day's multiplier"
+    status: idea
+    priority: low
+    progress: 0
+    description: "Late/UT is counted only on ordinary work days (0 on rest days/holidays), so premium days get no Late / UT line. Alternative: price the counterfactual full shift and restore into holiday_pay/rest_day_pay/night_diff_pay at the rate actually forfeited. Net pay is identical either way — presentation + SSS base only."
+    tasks:
+      - { text: "Price the counterfactual full shift (slicer over shift_start..shift_end)", done: false }
+      - { text: "Split the add-back into the matching pay bucket", done: false }
+      - { text: "Handle mixed multipliers, night-diff undertime, midnight crossings", done: false }

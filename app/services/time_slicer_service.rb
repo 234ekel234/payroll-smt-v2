@@ -147,11 +147,60 @@ class TimeSlicerService
     midpoint.between?(@break_start, @break_end)
   end
 
+  # --- TARDINESS ---
+  # Late and undertime both measure PAID minutes the employee was scheduled for but
+  # did not work. PayrollGenerator adds their peso value back into basic_pay and
+  # deducts the same amount as a "Late / UT" line, so the count here must equal the
+  # paid minutes actually lost — no more, no less. Two consequences:
+  #   * the unpaid break is excluded (those minutes were never paid to begin with)
+  #   * rest days and holidays return 0 — there is no scheduled salary to restore,
+  #     and inflating gross on those days would inflate the SSS base for hours that
+  #     were never owed. Premium work is simply paid for the hours actually worked.
+
   def calculate_late(actual_in)
-    return 0 unless @shift_start
+    return 0 unless @shift_start && actual_in
+    return 0 unless scheduled_work_day?
     return 0 if actual_in <= @shift_start
-    diff = ((actual_in - @shift_start) / 60).to_i
-    diff > LATE_GRACE_MINUTES ? diff : 0
+
+    mins = paid_minutes_between(@shift_start, actual_in)
+    mins > LATE_GRACE_MINUTES ? mins : 0
+  end
+
+  # No grace period here, unlike late: leaving early is a choice, so every minute
+  # short of shift end counts from the first one.
+  def calculate_undertime(actual_out)
+    return 0 unless @shift_end && actual_out
+    return 0 unless scheduled_work_day?
+    return 0 if actual_out >= @shift_end
+
+    paid_minutes_between(actual_out, @shift_end)
+  end
+
+  # Minutes between two points, less any overlap with the unpaid break.
+  def paid_minutes_between(from, to)
+    return 0 if to <= from
+    (((to - from) / 60).to_i - break_overlap_minutes(from, to))
+  end
+
+  def break_overlap_minutes(from, to)
+    return 0 unless @break_start && @break_end
+
+    overlap_start = [ from, @break_start ].max
+    overlap_end   = [ to,   @break_end   ].min
+    return 0 if overlap_end <= overlap_start
+
+    ((overlap_end - overlap_start) / 60).to_i
+  end
+
+  # A day the employee is scheduled to work at ordinary rates — the only kind of day
+  # where a "whole scheduled salary" exists to be restored.
+  def scheduled_work_day?
+    !@is_shift_on_rest_day && !holiday_on_date?
+  end
+
+  def holiday_on_date?
+    return @holiday_on_date if defined?(@holiday_on_date)
+    @holiday_on_date = @holidays_cache ? @holidays_cache.key?(@date) : Holiday.exists?(date: @date)
   end
 
   def normalize_time(t)
@@ -164,6 +213,7 @@ class TimeSlicerService
     {
       total_work_minutes: slices.sum { |s| s[:minutes] },
       late_minutes: calculate_late(@dtr.clock_in),
+      undertime_minutes: calculate_undertime(@dtr.clock_out),
       overtime_minutes: slices.select { |s| s[:overtime] }.sum { |s| s[:minutes] },
       night_diff_minutes: slices.select { |s| s[:night_diff] }.sum { |s| s[:minutes] },
       holiday_minutes: slices.select { |s| s[:holiday] }.sum { |s| s[:minutes] },
@@ -175,6 +225,7 @@ class TimeSlicerService
     {
       total_work_minutes: 0,
       late_minutes: 0,
+      undertime_minutes: 0,
       overtime_minutes: 0,
       night_diff_minutes: 0,
       holiday_minutes: 0,
