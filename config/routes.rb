@@ -24,6 +24,7 @@ Rails.application.routes.draw do
     end
     member do
       patch :update_statutory
+      patch :restore
     end
   end
   get    "deductions_worksheet",       to: "deduction_worksheets#show"
