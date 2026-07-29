@@ -1,6 +1,11 @@
 class PayrollsController < ApplicationController
+  # Filters the index remembers between visits. `payroll_ids` (bulk-select) is
+  # deliberately excluded — that's a transient selection, not a filter.
+  REMEMBERED_FILTERS = %w[start_date end_date companies payment_method].freeze
+
   before_action :require_staff, only: %i[new create edit update destroy generate]
   before_action :set_payroll, only: %i[show edit update destroy]
+  before_action :restore_saved_filters, only: :index
   before_action :set_date_filters, only: %i[index bulk_print download_summary]
 
   def index
@@ -160,6 +165,28 @@ class PayrollsController < ApplicationController
   def set_payroll
     @payroll = Payroll.includes(payroll_deductions: :deduction).find_by(id: params[:id])
     redirect_to payrolls_path, alert: "Payroll not found." if @payroll.nil?
+  end
+
+  # Keeps the payroll filters across visits that carry no filter of their own —
+  # the navbar link, and the redirects after generate/delete. A real refresh (F5)
+  # never needed this: the filters are in the URL.
+  #
+  # Any filter key in the URL means the user just expressed an intent, so it wins
+  # and replaces what was saved. That is what makes the chips and "Clear all" work:
+  # they always carry the dates, so a removed company or payment method is stored
+  # as removed rather than being restored from the previous visit.
+  def restore_saved_filters
+    if REMEMBERED_FILTERS.any? { |key| params.key?(key) }
+      session[:payroll_filters] = current_filter_params
+    elsif session[:payroll_filters].present?
+      params.merge!(session[:payroll_filters])
+    end
+  end
+
+  def current_filter_params
+    params.permit(:start_date, :end_date, :payment_method, companies: [])
+          .to_h
+          .reject { |_k, v| v.blank? }
   end
 
   def set_date_filters

@@ -11,6 +11,41 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # --- Filter persistence ---
+
+  test "index remembers filters and re-applies them on a bare visit" do
+    get payrolls_url(start_date: "2026-01-01", end_date: "2026-01-31",
+                     companies: [ "SMT" ], payment_method: "cash")
+    assert_response :success
+    assert_equal "cash", session[:payroll_filters]["payment_method"]
+    assert_equal [ "SMT" ], session[:payroll_filters]["companies"]
+
+    # A visit with no filters at all — the navbar link, or the redirect after
+    # generate/delete — restores the remembered set instead of resetting.
+    get payrolls_url
+    assert_response :success
+    assert_match "SMT", response.body
+    assert_equal "2026-01-01", session[:payroll_filters]["start_date"]
+  end
+
+  test "removing a filter is remembered as removed, not restored" do
+    get payrolls_url(start_date: "2026-01-01", end_date: "2026-01-31",
+                     companies: [ "SMT" ], payment_method: "cash")
+    assert_equal "cash", session[:payroll_filters]["payment_method"]
+
+    # What "Clear all" and the filter chips link to: dates present, others dropped.
+    get payrolls_url(start_date: "2026-01-01", end_date: "2026-01-31")
+    assert_nil session[:payroll_filters]["payment_method"]
+    assert_nil session[:payroll_filters]["companies"]
+  end
+
+  test "bulk-select ids are not remembered as a filter" do
+    get payrolls_url(start_date: "2026-01-01", end_date: "2026-01-31",
+                     payroll_ids: [ @payroll.id ])
+
+    assert_not session[:payroll_filters].key?("payroll_ids")
+  end
+
   test "should get new" do
     get new_payroll_url
     assert_response :success
