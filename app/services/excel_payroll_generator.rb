@@ -109,7 +109,7 @@ class ExcelPayrollGenerator
     update.call(r + 17, c + 1, p.hdmf_loan.to_f)
     update.call(r + 18, c + 1, p.phic_amount.to_f)
     update.call(r + 19, c + 1, p.cash_advance.to_f)
-    update.call(r + 19, c + 0, "CASH LOAN") # Label change for cash advance
+    update.call(r + 19, c + 0, "CASH ADVANCE") # Overrides whatever label the template ships
     update.call(r + 20, c + 1, p.rice_deduction.to_f)
     update.call(r + 21, c + 1, p.materials_deduction.to_f)
     update.call(r + 22, c + 1, p.groceries_deduction.to_f)

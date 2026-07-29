@@ -135,7 +135,7 @@ class Payroll < ApplicationRecord
   # bases sit on the full salary. Runs before cash advances so the installment cap
   # (available pay) accounts for the late deduction. Category :adjustment with the
   # "Late / UT" label so an edit-save rebuilds it from the Late/UT form field
-  # (COLUMN_MAP), exactly like Cash Advance survives via the Cash Loan field.
+  # (COLUMN_MAP), exactly like Cash Advance survives via the Cash Advance field.
   def apply_late_ut_deduction(amount)
     amount = amount.to_f.round(2)
     return if amount <= 0
@@ -190,10 +190,10 @@ class Payroll < ApplicationRecord
 
       next if amount <= 0
 
-      # Categorised as a cash loan (not a misc/standard line) with the exact
-      # "Cash Advance" label so it groups under Company Specifics → Cash Loan and
+      # Categorised as a cash advance (not a misc/standard line) with the exact
+      # "Cash Advance" label so it groups under Company Specifics → Cash Advance and
       # survives an edit-save (apply_amount_fields rebuilds this category from the
-      # Cash Loan field). The advance description, if any, is kept in the note.
+      # Cash Advance field). The advance description, if any, is kept in the note.
       payroll_deductions.create!(
         amount: amount,
         category: :cash_advance,

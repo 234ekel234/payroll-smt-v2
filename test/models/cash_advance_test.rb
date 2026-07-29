@@ -88,7 +88,7 @@ class CashAdvanceTest < ActiveSupport::TestCase
     assert_equal 1000.0, ca.reload.balance.to_f
   end
 
-  test "installment is categorised as a cash loan, not a standard/misc line" do
+  test "installment is categorised as a cash advance, not a standard/misc line" do
     @employee.cash_advances.create!(principal: 1000, installment_amount: 250, description: "Emergency")
     p1 = new_payroll(Date.new(2026, 5, 1), Date.new(2026, 5, 15))
     p1.apply_all_deductions
@@ -96,7 +96,7 @@ class CashAdvanceTest < ActiveSupport::TestCase
     line = p1.payroll_deductions.find_by(label: "Cash Advance")
     assert line.cash_advance?, "installment should be in the cash_advance category"
     assert_not line.standard?
-    assert_equal 250.0, p1.cash_advance.to_f # feeds the Company Specifics Cash Loan field
+    assert_equal 250.0, p1.cash_advance.to_f # feeds the Company Specifics Cash Advance field
   end
 
   test "paused cash advances are not deducted" do

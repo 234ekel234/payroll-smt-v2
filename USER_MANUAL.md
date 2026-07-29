@@ -57,7 +57,7 @@ From the employee's detail page, assign deduction types that should apply automa
 
 Manage installment loans from the employee's detail page (**Cash Advances** section). Unlike a one-off deduction, an advance is repaid in fixed installments across several payrolls until the balance is cleared.
 
-- **Add** — enter a **Principal** (total borrowed) and a **Per-period installment**. One installment is then deducted automatically each time payroll is generated; the balance counts down and the advance is marked **Paid off** at zero. The final installment auto-caps at the remaining balance. On the payslip it appears as a **Cash Loan** (Company Specifics), not a miscellaneous line.
+- **Add** — enter a **Principal** (total borrowed) and a **Per-period installment**. One installment is then deducted automatically each time payroll is generated; the balance counts down and the advance is marked **Paid off** at zero. The final installment auto-caps at the remaining balance. On the payslip it appears as a **Cash Advance** (Company Specifics), not a miscellaneous line.
 - **Edit** — change the installment amount or description anytime while active. The **principal** can only be changed while nothing has been collected yet; once installments exist it is locked (to keep the balance in step with the ledger).
 - **Pause / Resume** — pause an advance indefinitely (no installments collected) and resume it later. A **Paused** badge shows while paused.
 - **Skip next** — skip just the next payroll's installment; it resumes automatically on the following run. Skipping only extends the term — the balance and installment amount are unchanged.
@@ -270,7 +270,7 @@ Open a payroll and click **Edit** to manually adjust any line before finalising:
 
 - **Statutory Contributions** — SSS, PhilHealth, Pag-IBIG amounts
 - **Government Loans** — SSS Loan, Pag-IBIG Loan
-- **Company Specifics** — Cash Loan, Rice Deduction, Materials, Groceries, Overpayment
+- **Company Specifics** — Cash Advance, Rice Deduction, Materials, Groceries, Overpayment
 - **Miscellaneous** — free-form deduction rows (click **Add Row** to add any description + amount)
 - **Reimbursements** — free-form rows that **add** to pay (e.g. Transport, Supplies). Click **Add Row**, enter a reason + amount. These are refunds, so they are added to net pay and are *not* part of gross (they don't affect SSS/statutory bases).
 
