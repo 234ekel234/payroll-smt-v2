@@ -110,6 +110,44 @@ class PayrollGeneratorLateTest < ActiveSupport::TestCase
     assert_in_delta 0.0, payroll.basic_pay.to_f, 0.05, "rest-day pay does not land in basic"
   end
 
+  test "lateness within the grace is paid in full with no deduction" do
+    # 3 minutes late — inside the 5-minute grace. The minutes are missing from the
+    # paid slices, so the generator must restore them WITHOUT deducting, or the
+    # "grace" would silently dock the employee anyway.
+    @employee.daily_time_records.create!(
+      date: @date,
+      clock_in:  Time.zone.local(2026, 1, 5, 8, 3),
+      clock_out: Time.zone.local(2026, 1, 5, 17, 0)
+    )
+
+    payroll = generate!
+
+    assert_nil payroll.payroll_deductions.find_by(label: "Late / UT"),
+               "grace-forgiven lateness must not be deducted"
+    assert_in_delta @employee.basic_rate.to_f, payroll.basic_pay, 0.05,
+                    "gross must still show the whole scheduled day"
+
+    expected_net = @employee.basic_rate.to_f + @employee.allowance_per_day.to_f
+    assert_in_delta expected_net, payroll.net_pay, 0.05, "a full day's pay, nothing docked"
+  end
+
+  test "lateness past the grace deducts every minute" do
+    @employee.daily_time_records.create!(
+      date: @date,
+      clock_in:  Time.zone.local(2026, 1, 5, 8, 6),
+      clock_out: Time.zone.local(2026, 1, 5, 17, 0)
+    )
+
+    hourly_rate = @employee.basic_rate.to_f / 8.0
+    payroll     = generate!
+
+    line = payroll.payroll_deductions.find_by(label: "Late / UT")
+    assert_not_nil line
+    assert_in_delta (6 * hourly_rate / 60.0).round(2), line.amount, 0.05,
+                    "all 6 minutes, not just the 1 beyond grace"
+    assert_in_delta @employee.basic_rate.to_f, payroll.basic_pay, 0.05
+  end
+
   test "no Late / UT line when the employee is on time" do
     @employee.daily_time_records.create!(
       date: @date,

@@ -15,6 +15,12 @@ class DailyTimeRecord < ApplicationRecord
     time_slices.map(&:minutes).sum
   end
 
+  # Lateness left after the grace waiver — the part that is actually deducted.
+  # `late_minutes` stays the true lateness so attendance reporting is honest.
+  def deductible_late_minutes
+    (late_minutes || 0) - (late_forgiven_minutes || 0)
+  end
+
   private
 
   def fix_overnight_clock_out
@@ -30,8 +36,9 @@ class DailyTimeRecord < ApplicationRecord
     summary = TimeSlicerService.new(self).run
 
     # Assign Totals
-    self.late_minutes        = summary[:late_minutes]
-    self.undertime_minutes   = summary[:undertime_minutes]
+    self.late_minutes          = summary[:late_minutes]
+    self.late_forgiven_minutes = summary[:late_forgiven_minutes]
+    self.undertime_minutes     = summary[:undertime_minutes]
     self.overtime_minutes    = summary[:overtime_minutes]
     self.night_diff_minutes  = summary[:night_diff_minutes]
     self.holiday_minutes     = summary[:holiday_minutes]
@@ -51,7 +58,9 @@ class DailyTimeRecord < ApplicationRecord
 
   def build_abnormal_string(summary)
     issues = []
-    issues << "Late"    if (late_minutes || 0) > 0
+    # Only lateness that actually costs the employee is "abnormal" — a clock-in
+    # inside the grace is forgiven, so it stays off the exception list.
+    issues << "Late"    if deductible_late_minutes > 0
     issues << "UT"      if (undertime_minutes || 0) > 0
     issues << "OT"      if (overtime_minutes || 0) > 0
     issues << "Holiday" if (holiday_minutes || 0) > 0

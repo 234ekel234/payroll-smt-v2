@@ -79,9 +79,14 @@ class PayrollGenerator
     # shows the whole salary minus an itemized deduction, and statutory bases sit on
     # full pay. The slicer counts these only on ordinary scheduled work days, so this
     # always restores at the plain hourly rate.
-    tardy_minutes = period_dtrs.sum(:late_minutes).to_i + period_dtrs.sum(:undertime_minutes).to_i
-    late_ut_value = (tardy_minutes * hourly_rate / 60.0).round(2)
-    totals[:basic_pay] += late_ut_value
+    # Minutes forgiven by the late grace are restored but NOT deducted — that is what
+    # makes the grace actually forgive. Everything else nets out as before.
+    lost_minutes     = period_dtrs.sum(:late_minutes).to_i + period_dtrs.sum(:undertime_minutes).to_i
+    forgiven_minutes = period_dtrs.sum(:late_forgiven_minutes).to_i
+    deducted_minutes = lost_minutes - forgiven_minutes
+
+    totals[:basic_pay] += (lost_minutes * hourly_rate / 60.0).round(2)
+    late_ut_value = (deducted_minutes * hourly_rate / 60.0).round(2)
 
     # 3. Regular holiday pay for absent-but-eligible employees
     absent_pay = absent_holiday_pay(employee, dtr_dates, qualifying_dates)

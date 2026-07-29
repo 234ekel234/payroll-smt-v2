@@ -173,6 +173,10 @@ class TimeSlicerService
   # logged 660 of a 480-minute day), inflating gross and the SSS base with it.
   # Clamped, each caps at the full scheduled day, and the two can never overlap.
 
+  # The TRUE lateness — the grace is applied separately, by forgiven_late_minutes.
+  # Zeroing here would silently dock the employee: pay is minute-based, so the late
+  # clock-in has already shrunk basic_pay, and reporting 0 only suppresses the
+  # restore + deduction (which cancel), leaving the shortfall unexplained.
   def calculate_late(actual_in)
     return 0 unless @shift_start && actual_in
     return 0 unless scheduled_work_day?
@@ -180,8 +184,15 @@ class TimeSlicerService
     arrival = [ actual_in, @shift_end ].min
     return 0 if arrival <= @shift_start
 
-    mins = paid_minutes_between(@shift_start, arrival)
-    mins > LATE_GRACE_MINUTES ? mins : 0
+    paid_minutes_between(@shift_start, arrival)
+  end
+
+  # The portion of the lateness the grace waives. Within grace the whole lateness
+  # is forgiven — the generator restores those minutes into basic_pay and does NOT
+  # deduct them, so the employee is genuinely paid the full day. Past the threshold
+  # nothing is waived: the 6th late minute costs all 6.
+  def forgiven_late_minutes(late)
+    late <= LATE_GRACE_MINUTES ? late : 0
   end
 
   # No grace period here, unlike late: leaving early is a choice, so every minute
@@ -230,9 +241,12 @@ class TimeSlicerService
   end
 
   def summarize(slices)
+    late = calculate_late(@dtr.clock_in)
+
     {
       total_work_minutes: slices.sum { |s| s[:minutes] },
-      late_minutes: calculate_late(@dtr.clock_in),
+      late_minutes: late,
+      late_forgiven_minutes: forgiven_late_minutes(late),
       undertime_minutes: calculate_undertime(@dtr.clock_out),
       overtime_minutes: slices.select { |s| s[:overtime] }.sum { |s| s[:minutes] },
       night_diff_minutes: slices.select { |s| s[:night_diff] }.sum { |s| s[:minutes] },
@@ -245,6 +259,7 @@ class TimeSlicerService
     {
       total_work_minutes: 0,
       late_minutes: 0,
+      late_forgiven_minutes: 0,
       undertime_minutes: 0,
       overtime_minutes: 0,
       night_diff_minutes: 0,

@@ -100,9 +100,20 @@ class Payroll < ApplicationRecord
     daily_time_records.sum(:undertime_minutes)
   end
 
-  # Late + undertime — the basis of the "Late / UT" deduction.
+  # Minutes waived by the late grace: restored into basic_pay but never deducted.
+  def late_forgiven_minutes_total
+    daily_time_records.sum(:late_forgiven_minutes)
+  end
+
+  # Late + undertime, i.e. every scheduled minute not worked. Restored into
+  # basic_pay in full; the grace-forgiven share is excluded from the deduction.
   def tardy_minutes_total
     late_minutes_total + undertime_minutes_total
+  end
+
+  # The portion actually charged as the "Late / UT" line.
+  def deducted_tardy_minutes_total
+    tardy_minutes_total - late_forgiven_minutes_total
   end
 
   # Peso value of the tardiness, using the same 8-hour/day basis as pay generation

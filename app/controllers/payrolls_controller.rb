@@ -28,6 +28,7 @@ class PayrollsController < ApplicationController
     }
     @late_mins           = DailyTimeRecord.where(id: dtr_ids).sum(:late_minutes)
     @ut_mins             = DailyTimeRecord.where(id: dtr_ids).sum(:undertime_minutes)
+    @forgiven_mins       = DailyTimeRecord.where(id: dtr_ids).sum(:late_forgiven_minutes)
 
     respond_to do |format|
       format.html

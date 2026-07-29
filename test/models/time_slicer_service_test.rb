@@ -45,11 +45,31 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     assert result[:total_work_minutes] < 480
   end
 
-  test "grace period of 5 minutes does not count as late" do
+  test "lateness within the grace is recorded but fully forgiven" do
     dtr = make_dtr(date: "2026-05-05", clock_in: "08:05", clock_out: "17:00")
     result = TimeSlicerService.new(dtr).run
 
-    assert_equal 0, result[:late_minutes]
+    # The lateness is reported truthfully — zeroing it here would silently dock
+    # the employee, since the minutes are already missing from the paid slices.
+    assert_equal 5, result[:late_minutes]
+    assert_equal 5, result[:late_forgiven_minutes]
+    assert_equal 475, result[:total_work_minutes]
+  end
+
+  test "lateness past the grace forgives nothing" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:06", clock_out: "17:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 6, result[:late_minutes]
+    assert_equal 0, result[:late_forgiven_minutes], "the 6th minute costs all 6"
+  end
+
+  test "undertime has no grace to forgive" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "08:00", clock_out: "16:58")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 2, result[:undertime_minutes]
+    assert_equal 0, result[:late_forgiven_minutes]
   end
 
   test "early clock-out sets undertime_minutes" do

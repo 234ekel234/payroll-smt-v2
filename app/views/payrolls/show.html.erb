@@ -70,9 +70,14 @@
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Late / UT</small>
           <h5 class="mb-0 fw-bold <%= tardy_mins.positive? ? "text-warning" : "" %>"><%= tardy_mins / 60 %>h <%= tardy_mins % 60 %>m</h5>
           <% if tardy_mins.positive? %>
-            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Added into Basic Pay and deducted as a Late / UT line item below">
+            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Added into Basic Pay; the unforgiven part is deducted as the Late / UT line below">
               <%= "late #{@late_mins}m" if @late_mins.to_i.positive? %><%= " · " if @late_mins.to_i.positive? && @ut_mins.to_i.positive? %><%= "UT #{@ut_mins}m" if @ut_mins.to_i.positive? %>
             </small>
+            <% if @forgiven_mins.to_i.positive? %>
+              <small class="text-success d-block" style="font-size: 0.6rem;" title="Within the #{TimeSlicerService::LATE_GRACE_MINUTES}-minute grace — paid in full, not deducted">
+                <i class="bi bi-check-circle"></i> <%= @forgiven_mins %>m forgiven
+              </small>
+            <% end %>
           <% end %>
         </div>
       </div>

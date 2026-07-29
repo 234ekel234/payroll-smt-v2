@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_28_194313) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_29_015700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,6 +63,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_28_194313) do
     t.date "date"
     t.bigint "employee_id", null: false
     t.integer "holiday_minutes"
+    t.integer "late_forgiven_minutes"
     t.integer "late_minutes"
     t.integer "night_diff_minutes"
     t.integer "overtime_minutes"
