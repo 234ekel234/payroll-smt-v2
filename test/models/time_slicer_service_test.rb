@@ -102,6 +102,46 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     assert_equal 0, result[:undertime_minutes]
   end
 
+  test "a punch entirely before the shift pays nothing and forfeits the day" do
+    # Clipping clock-in to shift_start pushes it past clock-out; the sorted boundary
+    # pair used to come back as a positive slice and pay for 07:00-08:00.
+    dtr = make_dtr(date: "2026-05-05", clock_in: "06:00", clock_out: "07:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:total_work_minutes], "must not pay for time outside the shift"
+    assert_empty result[:slices]
+    assert_equal 0, result[:late_minutes]
+    assert_equal 480, result[:undertime_minutes], "whole scheduled day forfeited, never more"
+  end
+
+  test "late is capped at the scheduled day when clocking in after shift end" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "20:00", clock_out: "21:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 480, result[:late_minutes], "capped at the 480-minute day, not 660"
+    assert_equal 0, result[:undertime_minutes], "late already covers the whole shift"
+  end
+
+  test "undertime is capped at the scheduled day" do
+    dtr = make_dtr(date: "2026-05-05", clock_in: "06:00", clock_out: "06:30")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 480, result[:undertime_minutes]
+  end
+
+  test "holiday guard still applies when the punch is dated after the record" do
+    # The holiday cache is keyed off the clock-in date; the DTR's own date has to
+    # stay in range or the rest-day/holiday guard silently misses it.
+    Holiday.create!(name: "Test Holiday", date: Date.parse("2026-05-05"), holiday_type: "regular")
+    dtr = DailyTimeRecord.new(employee: @employee, date: Date.parse("2026-05-05"))
+    dtr.clock_in  = Time.zone.parse("2026-05-06 09:00")
+    dtr.clock_out = Time.zone.parse("2026-05-06 16:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:late_minutes]
+    assert_equal 0, result[:undertime_minutes]
+  end
+
   test "rest day work logs no late or undertime" do
     # Saturday — outside work_days, so there is no scheduled salary to restore.
     dtr = make_dtr(date: "2026-05-09", clock_in: "10:00", clock_out: "15:00")

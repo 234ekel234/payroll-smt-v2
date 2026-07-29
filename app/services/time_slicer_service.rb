@@ -49,8 +49,17 @@ class TimeSlicerService
     c_in  = [ @dtr.clock_in, @shift_start ].max
     c_out = @dtr.clock_out
 
+    # Nothing was worked inside the shift. Clipping the clock-in to shift_start can
+    # push it PAST the clock-out (a punch that both started and ended before the
+    # shift), and the boundary array below is sorted — so the inverted pair would
+    # come back as a positive-duration slice and pay for time never worked.
+    return [] if c_out <= c_in
+
     # Preload holidays and multipliers once — avoids N+1 (one query per slice otherwise)
-    date_range = c_in.to_date..(c_out.to_date + 1)
+    # The range starts at the reporting date, not c_in: holiday_on_date? reads this
+    # cache, and a clock-in dated after @date would otherwise leave @date out of it
+    # and silently report "not a holiday".
+    date_range = [ @date, c_in.to_date ].min..(c_out.to_date + 1)
     @holidays_cache    = Holiday.where(date: date_range).index_by(&:date)
     @multipliers_cache = PayMultiplier.all.index_by(&:code)
 
@@ -157,12 +166,21 @@ class TimeSlicerService
   #     and inflating gross on those days would inflate the SSS base for hours that
   #     were never owed. Premium work is simply paid for the hours actually worked.
 
+  # Both are clamped to the shift window. Without the clamp a punch outside the
+  # shift entirely — a misfiled night-shift row, or a template changed after
+  # import — measures the gap from the far side of the shift and reports more
+  # forfeited minutes than the day contains (a 20:00 clock-in on an 8–17 shift
+  # logged 660 of a 480-minute day), inflating gross and the SSS base with it.
+  # Clamped, each caps at the full scheduled day, and the two can never overlap.
+
   def calculate_late(actual_in)
     return 0 unless @shift_start && actual_in
     return 0 unless scheduled_work_day?
-    return 0 if actual_in <= @shift_start
 
-    mins = paid_minutes_between(@shift_start, actual_in)
+    arrival = [ actual_in, @shift_end ].min
+    return 0 if arrival <= @shift_start
+
+    mins = paid_minutes_between(@shift_start, arrival)
     mins > LATE_GRACE_MINUTES ? mins : 0
   end
 
@@ -171,9 +189,11 @@ class TimeSlicerService
   def calculate_undertime(actual_out)
     return 0 unless @shift_end && actual_out
     return 0 unless scheduled_work_day?
-    return 0 if actual_out >= @shift_end
 
-    paid_minutes_between(actual_out, @shift_end)
+    departure = [ actual_out, @shift_start ].max
+    return 0 if departure >= @shift_end
+
+    paid_minutes_between(departure, @shift_end)
   end
 
   # Minutes between two points, less any overlap with the unpaid break.
