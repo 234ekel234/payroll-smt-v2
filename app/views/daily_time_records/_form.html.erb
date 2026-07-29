@@ -32,7 +32,10 @@
     <div class="row g-3">
       <div class="col-md-6">
         <%= f.label :employee_id, "Employee Name", class: "form-label fw-bold text-muted small uppercase" %>
-        <%= f.collection_select :employee_id, Employee.order(:name), :id, :name, { prompt: "Select Employee" }, class: "form-select border-primary-subtle" %>
+        <%# Archived employees aren't offered, but keep the current one selectable on edit. %>
+        <% employee_choices = Employee.active.order(:name).to_a %>
+        <% employee_choices |= [ @daily_time_record.employee ] if @daily_time_record.employee&.archived? %>
+        <%= f.collection_select :employee_id, employee_choices, :id, :name, { prompt: "Select Employee" }, class: "form-select border-primary-subtle" %>
       </div>
 
       <div class="col-md-6">

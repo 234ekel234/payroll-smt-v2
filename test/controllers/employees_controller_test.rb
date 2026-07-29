@@ -39,12 +39,57 @@ class EmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to employee_url(@employee)
   end
 
-  test "should destroy employee" do
-    assert_difference("Employee.count", -1) do
+  test "destroy archives the employee instead of deleting it" do
+    assert_no_difference("Employee.count") do
       delete employee_url(@employee)
     end
 
     assert_redirected_to employees_url
+    assert @employee.reload.archived?, "expected the employee to be archived"
+  end
+
+  test "archiving preserves payroll history" do
+    payroll_count = @employee.payrolls.count
+    assert payroll_count.positive?, "fixture should have payroll history to protect"
+
+    delete employee_url(@employee)
+
+    assert_equal payroll_count, @employee.reload.payrolls.count
+  end
+
+  test "restore reactivates an archived employee" do
+    @employee.update!(active: false)
+
+    patch restore_employee_url(@employee)
+
+    assert_redirected_to employee_url(@employee)
+    assert @employee.reload.active, "expected the employee to be active again"
+  end
+
+  test "index hides archived employees by default and shows them on request" do
+    @employee.update!(active: false)
+    active_peer = employees(:two)
+
+    get employees_url
+    assert_response :success
+    assert_no_match @employee.person_id, response.body
+    assert_match active_peer.person_id, response.body
+
+    get employees_url(status: "archived")
+    assert_match @employee.person_id, response.body
+    assert_no_match active_peer.person_id, response.body
+
+    get employees_url(status: "all")
+    assert_match @employee.person_id, response.body
+    assert_match active_peer.person_id, response.body
+  end
+
+  test "index ignores an unknown status and falls back to active" do
+    @employee.update!(active: false)
+
+    get employees_url(status: "bogus")
+    assert_response :success
+    assert_no_match @employee.person_id, response.body
   end
 
   test "should persist government id fields" do

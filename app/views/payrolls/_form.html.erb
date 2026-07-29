@@ -14,7 +14,10 @@
     <%# --- 1. TOP INFO BAR --- %>
     <div class="col-md-4">
       <%= f.label :employee_id, "Employee", class: "form-label fw-bold" %>
-      <%= f.collection_select :employee_id, Employee.all, :id, :name, { prompt: "Select Employee" }, { class: "form-select shadow-sm" } %>
+      <%# Archived employees aren't offered, but keep the current one selectable on edit. %>
+      <% employee_choices = Employee.active.order(:name).to_a %>
+      <% employee_choices |= [ @payroll.employee ] if @payroll.employee&.archived? %>
+      <%= f.collection_select :employee_id, employee_choices, :id, :name, { prompt: "Select Employee" }, { class: "form-select shadow-sm" } %>
     </div>
     <div class="col-md-4">
       <%= f.label :gross_pay, "Basic Gross for Period", class: "form-label fw-bold" %>

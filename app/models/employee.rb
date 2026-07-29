@@ -18,6 +18,19 @@ class Employee < ApplicationRecord
   # Installment-based cash advances (repaid over multiple payroll periods).
   has_many :cash_advances, dependent: :destroy
 
+  # --- Scopes ---
+  # Employees are archived, never deleted: a hard delete would cascade through
+  # dependent: :destroy and take their payroll history, DTRs, and cash-advance
+  # ledger with it. `active: false` keeps the record (and its history) while
+  # removing them from payroll generation and the deductions worksheet.
+  # `active` is nullable on rows that predate the column's default.
+  scope :active,   -> { where(active: true) }
+  scope :archived, -> { where(active: [ false, nil ]) }
+
+  def archived?
+    !active
+  end
+
   # Companies are managed as first-class records but linked by the `company`
   # string (which also keys the Excel template + logo). Look up the metadata record.
   def company_record

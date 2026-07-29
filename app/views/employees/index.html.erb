@@ -12,8 +12,8 @@
 
   <%# Summary stats %>
   <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><%= stat_tile "Total Employees", Employee.count, icon: "people-fill" %></div>
-    <div class="col-6 col-md-3"><%= stat_tile "Active", Employee.where(active: true).count, icon: "person-check-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Active", Employee.active.count, icon: "person-check-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Archived", Employee.archived.count, icon: "archive", accent: "#6b7280" %></div>
     <div class="col-6 col-md-3"><%= stat_tile "Companies", Employee.where.not(company: [nil, ""]).distinct.count(:company), icon: "buildings", accent: "#f59e0b" %></div>
     <div class="col-6 col-md-3"><%= stat_tile "Showing", @employees.count, icon: "funnel", accent: "#4f46e5" %></div>
   </div>
@@ -30,17 +30,25 @@
               value: params[:query] %>
         </div>
         
-        <div class="col-md-4">
+        <div class="col-md-2">
           <label class="small fw-bold text-muted text-uppercase" style="font-size: 0.65rem;">Company Filter</label>
-          <%= f.select :company, 
-              @companies, 
-              { include_blank: "All Companies", selected: params[:company] }, 
+          <%= f.select :company,
+              @companies,
+              { include_blank: "All Companies", selected: params[:company] },
+              { class: "form-select form-select-sm border-0 shadow-sm" } %>
+        </div>
+
+        <div class="col-md-2">
+          <label class="small fw-bold text-muted text-uppercase" style="font-size: 0.65rem;">Status</label>
+          <%= f.select :status,
+              [ ["Active only", "active"], ["Archived only", "archived"], ["All", "all"] ],
+              { selected: @status },
               { class: "form-select form-select-sm border-0 shadow-sm" } %>
         </div>
 
         <div class="col-md-3 d-flex gap-2">
           <%= f.submit "Filter Results", class: "btn btn-sm btn-dark flex-grow-1 rounded-pill" %>
-          <% if params[:query].present? || params[:company].present? %>
+          <% if params[:query].present? || params[:company].present? || @status != "active" %>
             <%= link_to "Reset List", employees_path, class: "btn btn-sm btn-outline-secondary rounded-pill" %>
           <% end %>
         </div>
@@ -104,7 +112,14 @@
                     <%= check_box_tag "employee_ids[]", employee.id, false, class: "form-check-input employee-checkbox" %>
                   </td>
                   <td>
-                    <div class="fw-bold text-dark"><%= employee.name %></div>
+                    <div class="fw-bold text-dark">
+                      <%= employee.name %>
+                      <% if employee.archived? %>
+                        <span class="badge bg-secondary-subtle text-secondary border-0 ms-1" style="font-size: 0.6rem;">
+                          <i class="bi bi-archive me-1"></i>ARCHIVED
+                        </span>
+                      <% end %>
+                    </div>
                     <div class="text-muted" style="font-size: 0.7rem;">ID: <span class="font-monospace text-uppercase"><%= employee.person_id %></span></div>
                   </td>
                   <td>
@@ -163,6 +178,14 @@
                       <%= link_to employee, class: "btn btn-sm btn-outline-primary" do %>View<% end %>
                       <% if can_manage_operations? %>
                         <%= link_to edit_employee_path(employee), class: "btn btn-sm btn-outline-secondary" do %>Edit<% end %>
+                        <%# link_to + turbo_method, not button_to — this table is inside the bulk-update form, and a nested form would be invalid HTML %>
+                        <% if employee.archived? %>
+                          <%= link_to restore_employee_path(employee),
+                              data: { turbo_method: :patch },
+                              class: "btn btn-sm btn-outline-success", title: "Restore to active" do %>
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                          <% end %>
+                        <% end %>
                       <% end %>
                     </div>
                   </td>

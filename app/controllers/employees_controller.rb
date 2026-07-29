@@ -1,11 +1,14 @@
 class EmployeesController < ApplicationController
-  before_action :require_staff, only: %i[new create edit update destroy bulk_update]
-  before_action :set_employee, only: %i[show edit update destroy]
+  before_action :require_staff, only: %i[new create edit update destroy restore bulk_update]
+  before_action :set_employee, only: %i[show edit update destroy restore]
 
   # GET /employees
   def index
     # 1. Start with all employees and "Eager Load" shifts to prevent N+1 queries
-    @employees = Employee.includes(:shift).all
+    #    Archived employees are hidden unless explicitly asked for.
+    @status = %w[active archived all].include?(params[:status]) ? params[:status] : "active"
+    @employees = Employee.includes(:shift)
+    @employees = @employees.public_send(@status) unless @status == "all"
 
     # 2. Filter by Name or ID (Case-insensitive search)
     if params[:query].present?
@@ -91,16 +94,35 @@ class EmployeesController < ApplicationController
     end
   end
   # DELETE /employees/1
+  # Archives rather than destroys. A hard delete cascades (dependent: :destroy)
+  # through payrolls, DTRs, and the cash-advance ledger — payroll history must
+  # survive an employee leaving.
   def destroy
-    @employee.destroy
-
     respond_to do |format|
-      format.html do
-        redirect_to employees_path,
-                    notice: "Employee was successfully deleted.",
-                    status: :see_other
+      if @employee.update(active: false)
+        format.html do
+          redirect_to employees_path,
+                      notice: "#{@employee.name} was archived. They're excluded from new payrolls; all history is kept.",
+                      status: :see_other
+        end
+        format.json { head :no_content }
+      else
+        format.html { redirect_to @employee, alert: "Could not archive #{@employee.name}.", status: :see_other }
+        format.json { render json: @employee.errors, status: :unprocessable_entity }
       end
-      format.json { head :no_content }
+    end
+  end
+
+  # PATCH /employees/1/restore
+  def restore
+    respond_to do |format|
+      if @employee.update(active: true)
+        format.html { redirect_to @employee, notice: "#{@employee.name} was restored to active.", status: :see_other }
+        format.json { head :no_content }
+      else
+        format.html { redirect_to @employee, alert: "Could not restore #{@employee.name}.", status: :see_other }
+        format.json { render json: @employee.errors, status: :unprocessable_entity }
+      end
     end
   end
 
