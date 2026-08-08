@@ -5,6 +5,16 @@ class DailyTimeRecord < ApplicationRecord
   belongs_to :employee
   has_many :time_slices, dependent: :destroy
 
+  # One record per employee per day, mirroring the DB's unique index. A duplicate
+  # double-counts its time slices, so the day is paid twice. The validation gives
+  # the form a readable error; the index is what actually guarantees it (two
+  # concurrent writers both pass validation, then one hits the constraint).
+  validates :date, presence: true
+  validates :date, uniqueness: {
+    scope: :employee_id,
+    message: "already has a time record for this employee"
+  }
+
   # 1. Fix the date if it's an overnight shift
   before_validation :fix_overnight_clock_out, if: -> { clock_in && clock_out && (clock_in_changed? || clock_out_changed?) }
 

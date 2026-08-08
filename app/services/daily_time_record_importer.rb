@@ -91,7 +91,19 @@ class DailyTimeRecordImporter
     record.clock_in  = clock_in
     record.clock_out = clock_out
 
-    if record.save
+    saved = begin
+      record.save
+    rescue ActiveRecord::RecordNotUnique
+      # Another writer inserted this employee/date between the lookup above and
+      # the save. The unique index rejects that rather than letting a duplicate
+      # through (a duplicate would pay the day twice), so adopt the row that won
+      # and apply this file's times to it — the same outcome as re-importing.
+      existing = DailyTimeRecord.find_by(employee: employee, date: date)
+      record = existing if existing
+      existing ? existing.update(clock_in: clock_in, clock_out: clock_out) : false
+    end
+
+    if saved
       log_info("Row #{row_number || ''}: Imported #{person_id} on #{date.strftime('%m/%d/%Y')}")
     else
       log_warn("Row #{row_number || ''}: Failed to save record: #{record.errors.full_messages.join(', ')}")
