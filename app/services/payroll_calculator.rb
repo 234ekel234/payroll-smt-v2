@@ -33,16 +33,23 @@ class PayrollCalculator
 
   private
 
-  # Looks at the Payroll table for historical data. Orders by start_date so a
-  # month with multiple payrolls deterministically uses the most recent one as
-  # the SSS contribution base.
+  # The SSS contribution base: last month's actual gross, SUMMED across every
+  # payroll that started in the month.
+  #
+  # This used to take only the most recent payroll of the month. That is correct
+  # only when a month is exactly one payroll — but periods here are arbitrary and
+  # often short (3-5 days), so a single run is a fraction of the monthly salary
+  # and lands the employee in a far lower SSS bracket than they belong in.
+  #
+  # Payrolls are attributed to a month by their start_date, so a period spanning a
+  # month boundary counts wholly toward the month it began in. Overlapping periods
+  # within a month (the same days payrolled twice) would double-count, but that is
+  # a data-entry anomaly, not a supported cycle.
   def self.lookup_past_payroll_gross(employee, date)
-    past_payroll = employee.payrolls
-                           .where(start_date: date.beginning_of_month..date.end_of_month)
-                           .order(start_date: :desc)
-                           .first
-
-    past_payroll ? past_payroll.gross_pay.to_f : 0.0
+    employee.payrolls
+            .where(start_date: date.beginning_of_month..date.end_of_month)
+            .sum(:gross_pay)
+            .to_f
   end
 
   # Keep this to show the "Gross Pay" on the current January draft

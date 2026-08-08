@@ -79,7 +79,9 @@ Holiday — date + holiday_type ("regular" | "special non-working")
 
 ### SSS Base Salary Logic
 
-SSS contributions use **last month's actual gross** (pulled from the `Payroll` table) as the contribution base. If no prior payroll exists (new hire), it falls back to `basic_rate * 26`. This is handled in `PayrollCalculator#lookup_past_payroll_gross`.
+SSS contributions use **last month's actual gross** (pulled from the `Payroll` table) as the contribution base, **summed across every payroll that started in that month**. Pay periods here are arbitrary and often short (3–5 days), so a month routinely holds several payrolls; using any single one would be a fraction of the monthly salary and would place the employee in a far lower bracket. Payrolls are attributed to a month by `start_date`, so a period crossing a month boundary counts wholly toward the month it began in. If no prior payroll exists (new hire), it falls back to `basic_rate * 26`. This is handled in `PayrollCalculator#lookup_past_payroll_gross`.
+
+Note the deliberate asymmetry: the **base** is monthly, but the **contribution itself is charged per payroll run** — there is no proration or once-a-month guard. That is intentional: HR controls when to withhold via the per-employee `apply_sss` / `apply_phic` / `apply_hdmf` toggles (editable inline from the Deductions Worksheet), so leaving them on across several runs in a month will withhold several times.
 
 ### Important Invariants
 
