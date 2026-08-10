@@ -114,7 +114,12 @@ employees_data.each do |data|
     break_end:            Time.zone.parse("13:00"),
     schedule:             "Regular",
     status_of_employment: "Active",
-    landbank_atm:         data[:landbank_atm],
+    # `landbank_atm` was dropped when payment methods became admin-managed
+    # records; `payment_method` now holds the PaymentMethod's stable key. Seeding
+    # the old attribute raised NoMethodError, which failed db:seed — and since
+    # docker-compose runs `db:prepare && rails server`, a FRESH deployment never
+    # got past the seed. The keys below are the two seeded in payment_methods.rb.
+    payment_method:       data[:landbank_atm] ? "landbank_atm" : "cash",
     work_days:            WORK_DAYS
   )
   employee.save!
