@@ -73,7 +73,7 @@
               <% holiday_minutes = dtr.time_slices.select(&:holiday).sum(&:minutes).to_i %>
               <% regular_minutes = dtr.time_slices.reject(&:overtime).sum(&:minutes).to_i %>
 
-              <tr class="<%= 'table-danger-subtle' if dtr.abnormal_situation == 'Absence' %>">
+              <tr class="<%= 'table-danger-subtle' if dtr.incomplete? || dtr.abnormal_situation.to_s.include?('Absent') %>">
                 <td class="ps-4">
                   <div class="fw-bold text-dark"><%= dtr.employee&.name %></div>
                   <div class="d-flex align-items-center gap-1">
@@ -141,7 +141,12 @@
                 </td>
 
                 <td>
-                  <% if dtr.abnormal_situation == "Absence" %>
+                  <% if dtr.incomplete? %>
+                    <span class="badge bg-danger px-2 rounded-pill small shadow-sm"
+                          title="Missing a clock-in or clock-out — payroll skips this day until it is corrected">
+                      <i class="bi bi-exclamation-triangle-fill"></i> Incomplete
+                    </span>
+                  <% elsif dtr.abnormal_situation.to_s.include?("Absent") %>
                     <span class="badge bg-danger px-2 rounded-pill small shadow-sm">Absence</span>
                   <% elsif dtr.late_minutes.to_i > 0 || dtr.undertime_minutes.to_i > 0 %>
                     <span class="text-warning fw-bold small" style="font-size: 0.75rem;">

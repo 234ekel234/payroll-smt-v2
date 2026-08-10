@@ -11,6 +11,71 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # --- Pagination ---
+  # The table is paginated, but the stat tiles describe the whole filtered period
+  # and the summary workbook is the whole period by definition. Both must keep
+  # reading the full scope, not the page.
+
+  def create_payrolls(count, start_date:, end_date:)
+    employee = Employee.create!(name: "Paginated", person_id: "TPAG", basic_rate: 500)
+    count.times do |i|
+      Payroll.create!(employee: employee, start_date: start_date, end_date: end_date,
+                      gross_pay: 100, total_deductions: 10, net_pay: 90,
+                      daily_rate: 500, days_worked: 1, status: "draft")
+    end
+  end
+
+  test "index paginates the table" do
+    create_payrolls(PayrollsController::PER_PAGE + 5, start_date: "2027-02-01", end_date: "2027-02-28")
+
+    get payrolls_url(start_date: "2027-02-01", end_date: "2027-02-28")
+    assert_response :success
+    assert_select "tbody tr", count: PayrollsController::PER_PAGE
+    assert_match "page=2", response.body, "expected a link to the next page"
+  end
+
+  test "the second page returns the remaining rows" do
+    create_payrolls(PayrollsController::PER_PAGE + 5, start_date: "2027-04-01", end_date: "2027-04-30")
+
+    get payrolls_url(start_date: "2027-04-01", end_date: "2027-04-30", page: 2)
+    assert_response :success
+    assert_select "tbody tr", count: 5
+  end
+
+  test "the period totals cover every page, not just the visible one" do
+    total = PayrollsController::PER_PAGE + 5 # 30 payrolls of 100 gross / 90 net
+    create_payrolls(total, start_date: "2027-03-01", end_date: "2027-03-31")
+
+    get payrolls_url(start_date: "2027-03-01", end_date: "2027-03-31")
+    assert_response :success
+
+    # Summing the rendered rows instead would report only the 25 on this page.
+    assert_match "₱3,000.00", response.body, "gross must not stop at the page boundary"
+    assert_match "₱2,700.00", response.body, "net must not stop at the page boundary"
+  end
+
+  test "a single page of results renders no pagination footer" do
+    create_payrolls(3, start_date: "2027-06-01", end_date: "2027-06-30")
+
+    get payrolls_url(start_date: "2027-06-01", end_date: "2027-06-30")
+    assert_response :success
+    assert_no_match "page=2", response.body
+  end
+
+  test "the summary export is the whole period, so paging cannot change it" do
+    create_payrolls(PayrollsController::PER_PAGE + 5, start_date: "2027-05-01", end_date: "2027-05-31")
+
+    get payrolls_url(start_date: "2027-05-01", end_date: "2027-05-31", format: :xlsx)
+    assert_response :success
+    first_page = response.body
+
+    # If the workbook were built from the paginated collection, asking for page 2
+    # would produce a different (shorter) file.
+    get payrolls_url(start_date: "2027-05-01", end_date: "2027-05-31", format: :xlsx, page: 2)
+    assert_response :success
+    assert_equal first_page.bytesize, response.body.bytesize
+  end
+
   # --- Filter persistence ---
 
   test "index remembers filters and re-applies them on a bare visit" do

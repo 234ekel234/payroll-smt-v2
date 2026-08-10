@@ -11,15 +11,14 @@
     <% end %>
   <% end %>
 
-  <%# Summary of the filtered period %>
-  <% _gross = @payrolls.sum { |p| p.gross_pay.to_f } %>
-  <% _ded   = @payrolls.sum { |p| p.total_deductions.to_f } %>
-  <% _net   = @payrolls.sum { |p| p.net_pay.to_f } %>
+  <%# Summary of the filtered period. Aggregated over the WHOLE filtered set in the
+      controller, not over @payrolls — the table is paginated, so summing the rows
+      here would report only the current page. %>
   <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><%= stat_tile "Payslips", @payrolls.size, icon: "receipt" %></div>
-    <div class="col-6 col-md-3"><%= stat_tile "Gross", number_to_currency(_gross, unit: "₱"), icon: "cash-stack", accent: "#4f46e5" %></div>
-    <div class="col-6 col-md-3"><%= stat_tile "Deductions", number_to_currency(_ded, unit: "₱"), icon: "dash-circle", accent: "#ef4444" %></div>
-    <div class="col-6 col-md-3"><%= stat_tile "Net Pay", number_to_currency(_net, unit: "₱"), icon: "wallet-fill", accent: "#10b981" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Payslips", @totals[:count], icon: "receipt" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Gross", number_to_currency(@totals[:gross], unit: "₱"), icon: "cash-stack", accent: "#4f46e5" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Deductions", number_to_currency(@totals[:deductions], unit: "₱"), icon: "dash-circle", accent: "#ef4444" %></div>
+    <div class="col-6 col-md-3"><%= stat_tile "Net Pay", number_to_currency(@totals[:net], unit: "₱"), icon: "wallet-fill", accent: "#10b981" %></div>
   </div>
 
   <%# BATCH GENERATOR CARD (Collapsible) %>
@@ -244,5 +243,21 @@
         </tbody>
       </table>
     </div>
+
+    <%# PAGINATION FOOTER — bulk-select and the summary/print buttons act on the
+        filtered period, not on the visible page, except for an explicit row
+        selection which is necessarily per-page. %>
+    <% if @pagy.pages > 1 %>
+      <div class="card-footer bg-white py-3 border-top-0">
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="text-muted small">
+            Showing records <strong><%= @pagy.from %></strong> to <strong><%= @pagy.to %></strong> of <strong><%= @pagy.count %></strong>
+          </div>
+          <div>
+            <%== pagy_bootstrap_nav(@pagy) %>
+          </div>
+        </div>
+      </div>
+    <% end %>
   </div>
 </div>

@@ -84,8 +84,9 @@ class DailyTimeRecordImporter
       return
     end
 
-    # FIX: Handle overnight shifts (e.g., 10 PM to 6 AM)
-    clock_out += 1.day if clock_out <= clock_in
+    # FIX: Handle overnight shifts (e.g., 10 PM to 6 AM). Strictly less-than —
+    # an equal clock-out is a zero-length punch, not a 24-hour shift.
+    clock_out += 1.day if clock_out < clock_in
 
     record = DailyTimeRecord.find_or_initialize_by(employee: employee, date: date)
     record.clock_in  = clock_in
