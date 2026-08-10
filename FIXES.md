@@ -6,9 +6,11 @@
 - **File:** `app/models/daily_time_record.rb:31`
 - **Fix:** Changed `summary[:ot_minutes]` → `summary[:overtime_minutes]` to match the key returned by `TimeSlicerService#summarize`.
 
-### 2. Night differential calculated on wrong base rate
-- **File:** `app/services/payroll_generator.rb:66`
-- **Fix:** Changed `hourly_rate * 0.10` → `hourly_rate * multiplier * 0.10` so night diff is 10% of the applicable rate (OT, holiday, etc.) rather than always 10% of the base rate. DOLE-compliant.
+### 2. Night differential base rate — ⚠️ **REVERSED 2026-08-11, do not re-apply**
+- **File:** `app/services/payroll_generator.rb`
+- **Original change:** `hourly_rate * 0.10` → `hourly_rate * multiplier * 0.10`, so night diff was 10% of the *applicable* rate (OT, holiday, etc.) rather than the base rate.
+- **Reversed by owner decision (v6.0.0):** night differential is now **additive** — a flat 10% of the **base** hourly rate per night hour (`PayrollGenerator::NIGHT_DIFF_RATE`), added on top of whatever that hour already earns. Compounding meant the same hour of darkness was worth more on a premium day: 8 night hours on a rest day drew ₱104 instead of ₱80.
+- **If you are reading this entry as a bug report, stop** — the current additive behavior is intentional and covered by two tests in `test/models/payroll_generator_test.rb`. Changing it back will fail them.
 
 ---
 

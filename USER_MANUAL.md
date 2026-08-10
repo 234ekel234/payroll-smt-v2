@@ -119,14 +119,40 @@ When a DTR is saved, the **Time Slicer** splits the clock-in/out span into pay s
 
 Each slice gets a **multiplier code** (e.g., `REGULAR`, `OD-OT`, `RH-RD-OT`) that drives the pay rate during payroll generation.
 
+**The schedule is frozen onto the record when it is created.** A time record is
+evidence of a day already worked, so editing a shift template (or an employee's
+hours) later never re-prices a past day. Records created *after* the change pick
+up the new schedule, as expected.
+
+**On rest days and holidays the shift window does not apply.** No shift is
+scheduled on those days — the employee was called in specially — so work is paid
+from the actual clock-in (not clipped to the shift start), and overtime begins
+after **8 paid hours** rather than at the shift end.
+
 The DTR record stores these computed totals:
 
 | Field | What it tracks |
 |---|---|
-| `late_minutes` | Minutes from scheduled start to actual clock-in (5-minute grace applies; lates ≤ 5 min are not counted) |
-| `overtime_minutes` | Minutes past shift end that qualify as overtime (30-minute minimum threshold applies) |
+| `late_minutes` | The **true** minutes from scheduled start to actual clock-in. Lateness within the 5-minute grace is recorded here but fully forgiven (see `late_forgiven_minutes`) — it is *not* zeroed out, so the payslip can explain the day honestly. 0 on rest days and holidays. |
+| `late_forgiven_minutes` | The share of `late_minutes` waived by the grace. Restored into pay but never deducted, so a within-grace arrival is paid the full day. Past the threshold nothing is waived — the 6th late minute costs all 6. |
+| `undertime_minutes` | Minutes short of shift end. **No grace period** — every minute counts from the first. 0 on rest days and holidays. |
+| `overtime_minutes` | Minutes past the overtime line that qualify as overtime (30-minute minimum threshold). The line is shift end on an ordinary day, and 8 paid hours on a rest day or holiday. |
 | `night_diff_minutes` | Total minutes worked between 10:00 PM and 6:00 AM |
 | `holiday_minutes` | Total minutes worked that fall on a defined holiday |
+| `abnormal_situation` | Exception flags for the day — `Late`, `UT`, `OT`, `Holiday`, `Absent`, or `Incomplete` |
+
+### Incomplete records
+
+A record missing a clock-in **or** a clock-out is flagged **Incomplete** and is
+**skipped by payroll entirely** — it is not a day worked, it draws no allowance,
+and it does not count as attendance for the day-before holiday rule. This is a
+data-entry gap, not an absence, so it is flagged separately from a genuine
+absence.
+
+Find them with the **Incomplete** status filter on the Daily Time Records list;
+they are also badged in red on the row. When you generate payroll, the
+confirmation message tells you how many were skipped. Fix the punches and
+re-generate to pay those days.
 
 ---
 
@@ -263,6 +289,14 @@ Re-running the generator for the same period and company safely replaces existin
 ### Viewing the Payroll List
 
 The payroll index shows all records filtered by company, date range, and payment method. Each row displays the employee name, company, period, gross pay, total deductions, and net pay.
+
+The table is **paginated at 25 rows**. The Payslips / Gross / Deductions / Net Pay
+tiles above it always cover the **whole filtered period**, not just the page you
+are looking at — as do the Download Summary, Combined Summary, and Print buttons.
+Only the row checkboxes are per-page: tick boxes select from the visible page.
+
+Your filters are remembered between visits, so returning from the navbar restores
+the period you were last working on.
 
 ### Editing a Payroll
 
