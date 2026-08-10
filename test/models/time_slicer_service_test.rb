@@ -7,6 +7,8 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     PayMultiplier.find_or_create_by!(code: "OD-OT")    { |m| m.name = "Overtime"; m.base_multiplier = 1.25; m.rest_day = false; m.overtime = true  }
     PayMultiplier.find_or_create_by!(code: "RD")        { |m| m.name = "Rest Day"; m.base_multiplier = 1.30; m.rest_day = true;  m.overtime = false }
     PayMultiplier.find_or_create_by!(code: "RH")        { |m| m.name = "Regular Holiday"; m.base_multiplier = 2.0; m.rest_day = false; m.overtime = false }
+    PayMultiplier.find_or_create_by!(code: "RD-OT")    { |m| m.name = "Rest Day OT"; m.base_multiplier = 1.69; m.rest_day = true;  m.overtime = true;  m.holiday_type = "none" }
+    PayMultiplier.find_or_create_by!(code: "RH-OT")    { |m| m.name = "Regular Holiday OT"; m.base_multiplier = 2.6; m.rest_day = false; m.overtime = true; m.holiday_type = "regular" }
 
     @employee = Employee.create!(
       name: "Test Worker",
@@ -222,5 +224,97 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     result = TimeSlicerService.new(dtr).run
 
     assert result[:slices].any? { |s| s[:holiday] }, "expected holiday-tagged slices"
+  end
+
+  # --- PREMIUM DAYS (rest day / holiday) ---
+  # On these days no shift is scheduled, so the shift window must not bound the
+  # work. Using shift_start to clip discarded real hours; using shift_end as the
+  # overtime line billed short premium shifts as overtime. Both are measured
+  # against eight PAID hours from the actual clock-in instead.
+  #
+  # REST_DAY is a Saturday; the employee works Mon-Fri.
+  REST_DAY = "2026-05-09"
+  WORK_DAY = "2026-05-05"
+
+  test "rest day pays work that starts before the notional shift start" do
+    # 06:00-15:00 is 9 hours, 8 of them paid once the break comes out. Clipping to
+    # the 08:00 shift start used to throw away the first two hours entirely.
+    dtr = make_dtr(date: REST_DAY, clock_in: "06:00", clock_out: "15:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 480, result[:total_work_minutes]
+    assert_equal 0, result[:overtime_minutes], "eight paid hours is not overtime"
+    assert result[:slices].all? { |s| s[:multiplier_code] == "RD" }, "expected plain rest-day rate"
+  end
+
+  test "a short rest-day shift after the notional shift end is not overtime" do
+    # Five evening hours. Every minute falls past the 17:00 shift end, which used
+    # to make the whole shift RD-OT at 169% instead of the plain 130%.
+    dtr = make_dtr(date: REST_DAY, clock_in: "18:00", clock_out: "23:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 300, result[:total_work_minutes]
+    assert_equal 0, result[:overtime_minutes]
+    assert result[:slices].all? { |s| s[:multiplier_code] == "RD" }
+  end
+
+  test "rest-day overtime begins after eight paid hours" do
+    dtr = make_dtr(date: REST_DAY, clock_in: "08:00", clock_out: "20:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 660, result[:total_work_minutes]
+    assert_equal 180, result[:overtime_minutes], "only the hours past eight are OT"
+    assert_equal 480, result[:slices].reject { |s| s[:overtime] }.sum { |s| s[:minutes] }
+    assert result[:slices].any? { |s| s[:multiplier_code] == "RD-OT" }
+  end
+
+  test "holiday pays work that starts before the notional shift start" do
+    Holiday.create!(name: "Independence Day", date: Date.parse(WORK_DAY), holiday_type: "regular")
+    dtr = make_dtr(date: WORK_DAY, clock_in: "06:00", clock_out: "15:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 480, result[:total_work_minutes]
+    assert_equal 0, result[:overtime_minutes]
+    assert result[:slices].all? { |s| s[:multiplier_code] == "RH" }
+  end
+
+  test "a short holiday shift after the notional shift end is not overtime" do
+    Holiday.create!(name: "Independence Day", date: Date.parse(WORK_DAY), holiday_type: "regular")
+    dtr = make_dtr(date: WORK_DAY, clock_in: "18:00", clock_out: "23:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 300, result[:total_work_minutes]
+    assert_equal 0, result[:overtime_minutes]
+    assert result[:slices].all? { |s| s[:multiplier_code] == "RH" }
+  end
+
+  test "an ordinary work day still clips an early clock-in to the shift start" do
+    # The premium-day exemption must not leak into scheduled days: arriving early
+    # on a work day is unpaid, as before.
+    dtr = make_dtr(date: WORK_DAY, clock_in: "06:00", clock_out: "17:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 480, result[:total_work_minutes]
+    assert_equal 0, result[:overtime_minutes]
+  end
+
+  test "night differential boundaries hold when the system zone is not Manila" do
+    # The boundaries were built with Date#to_time, which resolves in the SYSTEM
+    # zone rather than Time.zone — on a UTC host every 22:00/06:00 cut landed
+    # eight hours off. 18:00-23:00 has exactly one night hour.
+    dtr = make_dtr(date: REST_DAY, clock_in: "18:00", clock_out: "23:00")
+
+    with_system_zone("UTC") do
+      result = TimeSlicerService.new(dtr).run
+      assert_equal 60, result[:night_diff_minutes]
+    end
+  end
+
+  def with_system_zone(zone)
+    original = ENV["TZ"]
+    ENV["TZ"] = zone
+    yield
+  ensure
+    ENV["TZ"] = original
   end
 end

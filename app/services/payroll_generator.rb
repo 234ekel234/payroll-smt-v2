@@ -1,8 +1,18 @@
 class PayrollGenerator
+  # Night shift differential: a flat share of the base hourly rate for each hour
+  # worked between 22:00 and 06:00, added on top of whatever the hour earns.
+  NIGHT_DIFF_RATE = 0.10
+
+  # Time records skipped because they carry no usable punches. Surfaced after
+  # generation so HR is told the day was left out, rather than discovering a short
+  # payslip later.
+  attr_reader :skipped_incomplete_count
+
   def initialize(start_date:, end_date:, employees:)
     @start_date = start_date
     @end_date   = end_date
     @employees  = Array(employees)
+    @skipped_incomplete_count = 0
   end
 
   def generate!
@@ -27,13 +37,23 @@ class PayrollGenerator
   def process_employee(employee)
     # 1. Calculation Setup
     hourly_rate = employee.basic_rate.to_f / 8.0
-    period_dtrs = employee.daily_time_records.where(date: @start_date..@end_date)
-    dtr_ids     = period_dtrs.pluck(:id)
-    dtr_dates   = period_dtrs.pluck(:date).to_set
+    all_period_dtrs = employee.daily_time_records.where(date: @start_date..@end_date)
+
+    # A record missing either punch is not processed: it has no slices to pay, it is
+    # not a day worked, it draws no allowance, and it is not attendance evidence for
+    # the day-before holiday rule. Counting the ROW rather than the work used to
+    # award a full day's allowance and inflate days_worked off an empty row. Reading
+    # the minute columns from complete records only also protects against rows
+    # written before the reset fix, which can still hold stale counters.
+    @skipped_incomplete_count += all_period_dtrs.incomplete.count
+    period_dtrs = all_period_dtrs.complete
+
+    dtr_ids   = period_dtrs.pluck(:id)
+    dtr_dates = period_dtrs.pluck(:date).to_set
 
     # Extend lookback 14 days before the period so the "day before" check for absent
     # holiday pay can qualify a preceding work day that falls outside the period.
-    lookback_dates = employee.daily_time_records
+    lookback_dates = employee.daily_time_records.complete
                              .where(date: (@start_date - 14.days)...@start_date)
                              .pluck(:date).to_set
     qualifying_dates = dtr_dates | lookback_dates
@@ -66,7 +86,13 @@ class PayrollGenerator
       end
 
       if slice.night_diff
-        totals[:night_diff_pay] += (duration_mins / 60.0) * hourly_rate * multiplier * 0.10
+        # Additive, not compounded: a flat 10% of the BASE hourly rate for each
+        # night hour, whatever else that hour earns. Multiplying by the slice's
+        # premium made the night differential grow with the day's rate — a night
+        # hour on a rest-day OT was paid 169% x 10% — so the same hour of darkness
+        # was worth more on a premium day. Equivalent to paying the hour at
+        # (multiplier + NIGHT_DIFF_RATE) x rate. Plain night hours are unaffected.
+        totals[:night_diff_pay] += (duration_mins / 60.0) * hourly_rate * NIGHT_DIFF_RATE
       end
 
       slice.update_column(:pay, slice_money.round(2))

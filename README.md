@@ -131,7 +131,7 @@ runs everywhere:
 docker login
 
 # build both arches, tag :<version> + :latest, and push to Docker Hub
-bin/release v5.3.0
+bin/release v6.0.0
 ```
 
 `bin/release` requires Docker `buildx` (bundled with Docker Desktop) and
@@ -141,6 +141,6 @@ auto-creates a reusable `payroll_builder` builder on first run. Pass
 After a successful push:
 
 1. Bump the `web` image tag in `docker-compose.yml` to the new version.
-2. Commit: `git commit -am "release: bump web image to v5.3.0"`.
+2. Commit: `git commit -am "release: bump web image to v6.0.0"`.
 3. On the server: `docker compose pull web && docker compose up -d`
    (and `docker compose exec web rails db:migrate` if the release adds a migration).

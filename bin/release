@@ -6,8 +6,8 @@
 #   - linux/arm64 -> Apple Silicon, AWS Graviton, Raspberry Pi
 #
 # Usage:
-#   bin/release v5.3.0            # build + push :v5.3.0 and :latest
-#   bin/release v5.3.0 --no-latest
+#   bin/release v6.0.0            # build + push :v6.0.0 and :latest
+#   bin/release v6.0.0 --no-latest
 #
 set -euo pipefail
 
@@ -16,7 +16,7 @@ PLATFORMS="linux/amd64,linux/arm64"
 
 VERSION="${1:-}"
 if [[ -z "$VERSION" ]]; then
-  echo "Usage: bin/release <version>   e.g. bin/release v5.3.0" >&2
+  echo "Usage: bin/release <version>   e.g. bin/release v6.0.0" >&2
   exit 1
 fi
 

@@ -11,7 +11,7 @@ class AuditLogsController < ApplicationController
     scope = scope.where("versions.created_at >= ?", parse_date(params[:date_from]).beginning_of_day) if parse_date(params[:date_from])
     scope = scope.where("versions.created_at <= ?", parse_date(params[:date_to]).end_of_day) if parse_date(params[:date_to])
 
-    @pagy, @versions = pagy(scope, items: 50)
+    @pagy, @versions = pagy(scope, limit: 50)
     @actors = preload_actors(@versions)
 
     # Users who have actually made audited changes — drives the "who" filter.
@@ -27,7 +27,7 @@ class AuditLogsController < ApplicationController
 
     scope = PaperTrail::Version.where(item_type: item_type, item_id: params[:item_id])
                               .order(created_at: :desc)
-    @pagy, @versions = pagy(scope, items: 50)
+    @pagy, @versions = pagy(scope, limit: 50)
     @actors = preload_actors(@versions)
 
     @item_type = item_type

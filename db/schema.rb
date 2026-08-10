@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_08_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_10_195537) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -57,6 +57,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_08_000000) do
 
   create_table "daily_time_records", force: :cascade do |t|
     t.string "abnormal_situation"
+    t.time "break_end"
+    t.time "break_start"
     t.datetime "clock_in"
     t.datetime "clock_out"
     t.datetime "created_at", null: false
@@ -67,6 +69,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_08_000000) do
     t.integer "late_minutes"
     t.integer "night_diff_minutes"
     t.integer "overtime_minutes"
+    t.time "shift_end"
+    t.time "shift_start"
+    t.text "shift_work_days", array: true
     t.integer "undertime_minutes"
     t.datetime "updated_at", null: false
     t.index ["employee_id", "date"], name: "index_daily_time_records_on_employee_id_and_date", unique: true

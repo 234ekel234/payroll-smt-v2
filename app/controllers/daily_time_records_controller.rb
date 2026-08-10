@@ -19,17 +19,26 @@ class DailyTimeRecordsController < ApplicationController
                                              .where(employees: { company: params[:company] })
     end
 
-    # 4. Filter by Status (Simplified to Absence and Lates only)
+    # 4. Filter by Status.
+    # abnormal_situation is a comma-joined LIST ("Late, OT"), so these match on
+    # content rather than equality. The old filters compared against "Absence",
+    # a string build_abnormal_string never writes ("Absent"), so both the Absence
+    # and Abnormal options were silently wrong.
     case params[:status]
     when "Abnormal"
-      # Show lates/issues but NOT total absences
-      @daily_time_records = @daily_time_records.where.not(abnormal_situation: [ nil, "", "Absence" ])
+      # Flagged for an attendance reason — lates/UT/OT/holidays, but not total
+      # absences and not the data-entry gaps, which get their own filters.
+      @daily_time_records = @daily_time_records.complete
+                                               .where.not(abnormal_situation: [ nil, "" ])
+                                               .where.not("abnormal_situation ILIKE ?", "%Absent%")
     when "Absence"
-      # Show only total absences
-      @daily_time_records = @daily_time_records.where(abnormal_situation: "Absence")
+      @daily_time_records = @daily_time_records.complete
+                                               .where("abnormal_situation ILIKE ?", "%Absent%")
+    when "Incomplete"
+      # Missing a punch: skipped by payroll entirely until someone fixes it.
+      @daily_time_records = @daily_time_records.incomplete
     when "Normal"
-      # Show only clean records
-      @daily_time_records = @daily_time_records.where(abnormal_situation: [ nil, "" ])
+      @daily_time_records = @daily_time_records.complete.where(abnormal_situation: [ nil, "" ])
     end
 
     # 5. Filter by Date Range
@@ -39,7 +48,7 @@ class DailyTimeRecordsController < ApplicationController
 
     # 6. PAGINATION: Wrap the filtered results
     # We show 20 records per page to keep loading times instant
-    @pagy, @daily_time_records = pagy(@daily_time_records, items: 20)
+    @pagy, @daily_time_records = pagy(@daily_time_records, limit: 20)
   end
 
   def show

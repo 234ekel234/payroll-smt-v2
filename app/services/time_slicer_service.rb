@@ -4,28 +4,54 @@ class TimeSlicerService
   NIGHT_END_HOUR   = 6
   LATE_GRACE_MINUTES = 5
   OVERTIME_GRACE_MINUTES = 30
+  # A full day's paid work. On a rest day or holiday there is no scheduled shift,
+  # so this — not shift_end — is where overtime begins.
+  REGULAR_DAY_MINUTES = 8 * 60
+
+  # The zero-work summary, also used by DailyTimeRecord to RESET a record whose
+  # punches were cleared. Exposed on the class so the caller doesn't need an
+  # instance (a record with no clock-in/out has nothing to slice).
+  def self.empty_summary
+    {
+      total_work_minutes: 0,
+      late_minutes: 0,
+      late_forgiven_minutes: 0,
+      undertime_minutes: 0,
+      overtime_minutes: 0,
+      night_diff_minutes: 0,
+      holiday_minutes: 0,
+      slices: []
+    }
+  end
 
   def initialize(dtr)
     @dtr = dtr
-    @employee = dtr.employee
+    # Deliberately no @employee: every schedule value comes from the record's own
+    # snapshot (below), and holding a reference to the employee here is how the
+    # live-read crept in before.
     @date = dtr.date # Reporting Date for the shift
 
-    # 1. Normalize and sequence shift times using effective helpers
-    # These check the Shift Template first, then fall back to individual columns
-    @shift_start = normalize_time(@employee.shift_start_time)
-    @shift_end   = normalize_time(@employee.shift_end_time)
+    # 1. Normalize and sequence shift times from the record's OWN snapshot of the
+    # schedule (captured at creation; see DailyTimeRecord#snapshot_shift). Reading
+    # the employee live meant that editing a Shift template re-priced every past
+    # day the moment its record was re-saved — a day already worked would slice
+    # against a schedule that did not exist on the day.
+    @shift_start = normalize_time(@dtr.scheduled_shift_start)
+    @shift_end   = normalize_time(@dtr.scheduled_shift_end)
 
     # Handle Overnight Shifts
     if @shift_start && @shift_end && @shift_end < @shift_start
       @shift_end += 1.day
     end
 
-    # 2. Rest Day Status (Shift-Basis)
-    @is_shift_on_rest_day = @employee.work_days.exclude?(@date.strftime("%A"))
+    # 2. Rest Day Status (Shift-Basis) — from the snapshot too: work_days drives the
+    # premium rate, so a later change to the employee's week must not reclassify a
+    # day that was already worked and paid.
+    @is_shift_on_rest_day = @dtr.scheduled_work_days.exclude?(@date.strftime("%A"))
 
-    # 3. Normalize break times from Template or Employee
-    @break_start = normalize_time(@employee.break_start_time)
-    @break_end   = normalize_time(@employee.break_end_time)
+    # 3. Normalize break times from the snapshot
+    @break_start = normalize_time(@dtr.scheduled_break_start)
+    @break_end   = normalize_time(@dtr.scheduled_break_end)
 
     if @break_start && @break_end
       @break_start += 1.day if @shift_start && @break_start < @shift_start
@@ -46,8 +72,28 @@ class TimeSlicerService
   def generate_slices
     return [] unless @dtr.clock_in && @dtr.clock_out
 
-    c_in  = [ @dtr.clock_in, @shift_start ].max
-    c_out = @dtr.clock_out
+    raw_in = @dtr.clock_in
+    c_out  = @dtr.clock_out
+
+    # Preload holidays and multipliers once — avoids N+1 (one query per slice otherwise).
+    # This must run BEFORE scheduled_work_day? below, which reads the cache. The range
+    # starts at the earlier of the reporting date and the raw clock-in: a clock-in dated
+    # after @date would otherwise leave @date out of the cache and silently report
+    # "not a holiday".
+    date_range = [ @date, raw_in.to_date ].min..(c_out.to_date + 1)
+    @holidays_cache    = Holiday.where(date: date_range).index_by(&:date)
+    @multipliers_cache = PayMultiplier.all.index_by(&:code)
+
+    # On a rest day or holiday NO shift is scheduled — the employee was called in
+    # specially — so the shift window must not bound the work. Clipping the clock-in
+    # to shift_start silently discarded hours worked before it (a rest-day 06:00
+    # start on an 08:00 shift lost two hours outright), and treating shift_end as
+    # the overtime line billed a short premium shift as overtime (a 5-hour rest-day
+    # evening came out entirely at RD-OT 169%). On those days the Labor Code measures
+    # overtime as hours in excess of eight, which is what premium_overtime_start
+    # computes. Ordinary days are unchanged: clip to shift_start, overtime past shift_end.
+    premium_day = !scheduled_work_day?
+    c_in = premium_day ? raw_in : [ raw_in, @shift_start ].max
 
     # Nothing was worked inside the shift. Clipping the clock-in to shift_start can
     # push it PAST the clock-out (a punch that both started and ended before the
@@ -55,47 +101,55 @@ class TimeSlicerService
     # come back as a positive-duration slice and pay for time never worked.
     return [] if c_out <= c_in
 
-    # Preload holidays and multipliers once — avoids N+1 (one query per slice otherwise)
-    # The range starts at the reporting date, not c_in: holiday_on_date? reads this
-    # cache, and a clock-in dated after @date would otherwise leave @date out of it
-    # and silently report "not a holiday".
-    date_range = [ @date, c_in.to_date ].min..(c_out.to_date + 1)
-    @holidays_cache    = Holiday.where(date: date_range).index_by(&:date)
-    @multipliers_cache = PayMultiplier.all.index_by(&:code)
-
-    # Determine if Overtime qualifies
-    minutes_past_shift = ((c_out - @shift_end) / 60).to_i
-    qualifies_for_ot = minutes_past_shift > OVERTIME_GRACE_MINUTES
+    # Where ordinary pay ends and overtime begins.
+    ot_line = premium_day ? premium_overtime_start(c_in) : @shift_end
+    qualifies_for_ot = ((c_out - ot_line) / 60).to_i > OVERTIME_GRACE_MINUTES
 
     # Define Boundaries for Slicing
-    effective_out = qualifies_for_ot ? c_out : [ c_out, @shift_end ].min
+    effective_out = qualifies_for_ot ? c_out : [ c_out, ot_line ].min
     b = [ c_in, effective_out ]
 
-    b << @shift_start if @shift_start&.between?(c_in, effective_out)
-    b << @shift_end   if qualifies_for_ot && @shift_end.between?(c_in, effective_out)
+    b << @shift_start if !premium_day && @shift_start&.between?(c_in, effective_out)
+    b << ot_line      if qualifies_for_ot && ot_line.between?(c_in, effective_out)
     b << @break_start if @break_start&.between?(c_in, effective_out)
     b << @break_end   if @break_end&.between?(c_in, effective_out)
 
-    # Night boundaries and Midnight transitions
+    # Night boundaries and Midnight transitions. Built through in_time_zone, not
+    # Date#to_time: the latter resolves in the SYSTEM zone, so on a host that isn't
+    # Asia/Manila every night-differential boundary lands hours off.
     (c_in.to_date..effective_out.to_date).each do |d|
-      ns = d.to_time.change(hour: NIGHT_START_HOUR)
-      ne = (d + 1.day).to_time.change(hour: NIGHT_END_HOUR)
+      ns = d.in_time_zone.change(hour: NIGHT_START_HOUR)
+      ne = (d + 1).in_time_zone.change(hour: NIGHT_END_HOUR)
       b << ns if ns.between?(c_in, effective_out)
       b << ne if ne.between?(c_in, effective_out)
-      midnight = (d + 1.day).to_time.midnight
+      midnight = (d + 1).in_time_zone
       b << midnight if midnight.between?(c_in, effective_out)
     end
 
     sorted = b.compact.sort.uniq
     all_segments = sorted.each_cons(2).map do |s_t, e_t|
-      build_slice(s_t, e_t, c_in, qualifies_for_ot)
+      build_slice(s_t, e_t, c_in, qualifies_for_ot, ot_line)
     end
 
     # Remove unpaid break segments
     all_segments.reject { |s| slice_is_break?(s[:start_time], s[:end_time]) }
   end
 
-  def build_slice(start_t, end_t, actual_in, qualifies_for_ot)
+  # The instant at which eight PAID hours have elapsed since clocking in — the
+  # overtime line on a day with no scheduled shift. Iterates because the unpaid
+  # break pushes the mark later, and the extension can itself run into the break.
+  # Two passes converge for a single break interval; the third is slack.
+  def premium_overtime_start(c_in)
+    t = c_in + REGULAR_DAY_MINUTES.minutes
+    3.times do
+      shortfall = REGULAR_DAY_MINUTES - paid_minutes_between(c_in, t)
+      break if shortfall <= 0
+      t += shortfall.minutes
+    end
+    t
+  end
+
+  def build_slice(start_t, end_t, actual_in, qualifies_for_ot, ot_line)
     duration = ((end_t - start_t) / 60).to_i
     current_date = start_t.to_date
 
@@ -107,7 +161,7 @@ class TimeSlicerService
     is_rest = @is_shift_on_rest_day
 
     # Overtime & Night Diff
-    is_ot    = qualifies_for_ot && start_t >= @shift_end
+    is_ot    = qualifies_for_ot && start_t >= ot_line
     is_night = start_t.hour >= NIGHT_START_HOUR || start_t.hour < NIGHT_END_HOUR
 
     # Multiplier
@@ -256,15 +310,6 @@ class TimeSlicerService
   end
 
   def empty_summary
-    {
-      total_work_minutes: 0,
-      late_minutes: 0,
-      late_forgiven_minutes: 0,
-      undertime_minutes: 0,
-      overtime_minutes: 0,
-      night_diff_minutes: 0,
-      holiday_minutes: 0,
-      slices: []
-    }
+    self.class.empty_summary
   end
 end

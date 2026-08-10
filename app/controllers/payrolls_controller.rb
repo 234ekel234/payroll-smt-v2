@@ -8,13 +8,25 @@ class PayrollsController < ApplicationController
   before_action :restore_saved_filters, only: :index
   before_action :set_date_filters, only: %i[index bulk_print download_summary]
 
+  PER_PAGE = 25
+
   def index
-    @payrolls = fetch_filtered_payrolls
+    scope = fetch_filtered_payrolls
     @companies = Employee.distinct.pluck(:company).compact.sort
 
     respond_to do |format|
-      format.html
-      format.xlsx { send_summary_excel }
+      format.html do
+        # The stat tiles describe the whole filtered period, so they are aggregated
+        # in SQL over the full scope. Summing the paginated rows instead would
+        # quietly turn "Gross for this period" into "gross on this page".
+        @totals = period_totals(scope)
+        @pagy, @payrolls = pagy(scope, limit: PER_PAGE)
+      end
+      # The summary workbook is the whole period by definition — never a page.
+      format.xlsx do
+        @payrolls = scope
+        send_summary_excel
+      end
     end
   end
 
@@ -89,12 +101,25 @@ class PayrollsController < ApplicationController
       employees:  employees_to_process
     )
 
-    if generator.generate!
-      redirect_to payrolls_path(start_date: start_date, end_date: end_date),
-                  notice: "Generated payroll for #{employees_to_process.count} employees."
-    else
-      redirect_to payrolls_path, alert: "Error during batch generation."
+    # generate! is all-or-nothing: it wraps every employee in one transaction and
+    # raises on failure, so there is no falsey return to branch on. Rescue the
+    # rollback instead of testing a value that was always truthy.
+    begin
+      generator.generate!
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.error("Payroll generation failed: #{e.class}: #{e.message}")
+      redirect_to payrolls_path, alert: "Error during batch generation: #{e.message}" and return
     end
+
+    notice = "Generated payroll for #{employees_to_process.count} employees."
+    if generator.skipped_incomplete_count > 0
+      # Say so at the moment it matters: these days were left out of the payslips
+      # entirely, and the fix is to complete the punches and re-generate.
+      notice += " #{helpers.pluralize(generator.skipped_incomplete_count, 'time record')} " \
+                "had a missing clock-in or clock-out and #{generator.skipped_incomplete_count == 1 ? 'was' : 'were'} skipped."
+    end
+
+    redirect_to payrolls_path(start_date: start_date, end_date: end_date), notice: notice
   end
 
   def bulk_print
@@ -194,8 +219,27 @@ class PayrollsController < ApplicationController
     @end_date   = params[:end_date].presence   || Date.today.end_of_month.to_s
   end
 
+  # Aggregates for the stat tiles, over the whole filtered period. `except` drops
+  # the row-rendering eager-load and the ORDER BY, which a SUM has no use for; the
+  # employees join is kept because the filters may reference it.
+  def period_totals(scope)
+    base = scope.except(:includes, :eager_load, :preload, :order)
+
+    {
+      count:      base.count,
+      gross:      base.sum(:gross_pay).to_f,
+      deductions: base.sum(:total_deductions).to_f,
+      net:        base.sum(:net_pay).to_f
+    }
+  end
+
   def fetch_filtered_payrolls
-    query = Payroll.includes(:employee, payroll_deductions: :deduction)
+    # Join employees up front rather than only inside the conditional filters: the
+    # ORDER BY below names the table, and relying on Rails to infer that from
+    # `includes` alone is fragile. employee is a required belongs_to, so an inner
+    # join drops nothing.
+    query = Payroll.joins(:employee)
+                   .includes(:employee, payroll_deductions: :deduction)
                    .where(start_date: @start_date..@end_date)
 
     # Bulk-select: when specific rows are chosen, restrict to them (still within
@@ -205,11 +249,11 @@ class PayrollsController < ApplicationController
     end
 
     if params[:companies].present?
-      query = query.joins(:employee).where(employees: { company: params[:companies] })
+      query = query.where(employees: { company: params[:companies] })
     end
 
     if params[:payment_method].present?
-      query = query.joins(:employee).where(employees: { payment_method: params[:payment_method] })
+      query = query.where(employees: { payment_method: params[:payment_method] })
     end
 
     query.order("employees.name ASC")

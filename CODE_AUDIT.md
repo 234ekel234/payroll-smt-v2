@@ -1,11 +1,65 @@
 # Code Audit & Technical Reference — payroll_smt
 
-> **Date:** 2026-07-11 (re-audit; supersedes 2026-06-13)
-> **Scope:** Full application code (`app/`, key `config/`, `db/schema.rb`), including this cycle's additions: reimbursements, admin-managed payment methods, cash-advance pause/skip/edit, display-only late summary, Excel payslip changes.
-> **Stack:** Ruby 3.2.2 · Rails 8.1 · PostgreSQL 16 · importmap/Dart Sass · Grover (PDF) · RubyXL (Excel) · PaperTrail (audit) · Pagy.
-> **Tests:** 237 test blocks, suite green.
+> **Date:** 2026-08-11 (v6.0.0 audit; supersedes 2026-07-11)
+> **Scope:** Full application code (`app/`, key `config/`, `db/schema.rb`, `db/seeds/`) plus the deployment path (`Dockerfile`, `docker-compose.yml`, `bin/release`).
+> **Stack:** Ruby 3.2.2 · Rails 8.1 · PostgreSQL 16 · importmap/Dart Sass · Grover (PDF) · RubyXL (Excel) · PaperTrail (audit) · Pagy 9.
+> **Tests:** 340 runs / 861 assertions, green. RuboCop clean (237 files). Brakeman: 4 warnings, all triaged below.
 
 This document (1) documents how the system is built and (2) audits it — strengths, then findings ranked by severity. It complements `CLAUDE.md`, `README.md`, `USER_MANUAL.md`, `ROADMAP.md`.
+
+---
+
+## 0. v6.0.0 cycle — what was fixed
+
+Ten defects, listed in full in `ROADMAP.md`'s changelog. In brief: premium-day (rest
+day / holiday) pay was computed against a shift that does not exist on those days,
+under- and overpaying; night differential compounded with the day's premium and is
+now additive; blanking a punch left the day fully paid; a zero-length punch became a
+24-hour shift; holidays could not be saved at all *and* the day-before holiday rule
+had never paid out; time records now snapshot their schedule so shift edits cannot
+re-price history; the payroll index is paginated; `Pagy` was silently ignoring every
+`items:` option; and `db:seed` crashed, which meant a **fresh deployment could not
+boot**.
+
+Every fix carries a test that fails when that fix alone is reverted (verified by
+reverting each in turn).
+
+### Findings from the previous cycle, now closed
+
+- **L1** (`late_ut_amount` not permitted) — fixed; permitted in `amount_field_params`.
+- **M2** (cash-advance over-collection) — fixed 2026-07-11.
+- **"No DB-level uniqueness on `(employee_id, date)`"** — fixed 2026-08-08.
+- **"Night differential is hardcoded"** — still hardcoded, but now deliberately so
+  (`PayrollGenerator::NIGHT_DIFF_RATE`); the orphaned `ND` `PayMultiplier` record is
+  still unwired (see 3.3).
+
+---
+
+## 0b. Deployment readiness (v6.0.0)
+
+Verified before release: fresh-database path (`db:drop/create/schema:load/seed`) exits
+0; both new migrations reverse and re-apply cleanly; `assets:precompile` succeeds under
+the exact command the Dockerfile uses (`SECRET_KEY_BASE_DUMMY=1`, production env);
+`master.key` is excluded by `.dockerignore` and untracked by git.
+
+Open deployment concerns, in severity order:
+
+1. **PDF payslips cannot work in the published image.** The Dockerfile installs no
+   Node and no Chromium, and `.dockerignore` excludes `/node_modules/`, yet `puppeteer`
+   is a `package.json` dependency and `config/initializers/grover.rb` sets no
+   `browser_ws_endpoint`. Both `Grover.new` call sites (single payslip, bulk print)
+   would raise at runtime. Pre-existing — the same is true of v5.2.0. Either install
+   Chromium in the image (~300 MB) or point Grover at a browserless container.
+2. **Database password is hardcoded** (`secret123`) in the committed `docker-compose.yml`,
+   twice. Move it to `.env` alongside `RAILS_MASTER_KEY`, which is already handled well.
+3. **A fresh install seeds 71 real employees and PHARMACARE demo attendance.** A new
+   client's first boot comes up populated with San Mariano Trading's staff list. Fine
+   for demo installs; wrong for a real new tenant.
+4. **`force_ssl`, `assume_ssl` and `config.hosts` are all commented out** in
+   `production.rb`, and the app serves plain HTTP on port 3000. Acceptable on a trusted
+   LAN, not over the internet.
+5. **Ruby 3.2.2 reached EOL 2026-03-31** — `ruby:3.2.2-slim` receives no further
+   security patches.
 
 ---
 
@@ -54,10 +108,26 @@ SSS uses last month's actual gross; PhilHealth/Pag-IBIG use projected monthly (`
 
 ### 3.2 Low
 
-**L1 — `late_ut_amount` still not editable via the form.** *(unchanged)*
-`COLUMN_MAP` includes `late_ut_amount` and `Payroll#late_ut_amount` reads it, but `amount_field_params` still does not permit it (0 occurrences). It can never be entered/edited on the payroll form. Add `:late_ut_amount` to the permit list or remove it from `COLUMN_MAP`.
+**L8 — The DTR params list permits derived columns.** *(new, 2026-08-11)*
+`daily_time_record_params` permits `late_minutes`, `late_forgiven_minutes`,
+`undertime_minutes`, `overtime_minutes`, `night_diff_minutes`, `holiday_minutes`,
+`abnormal_situation` and `total_work_minutes` — all of which the attendance callback
+derives. Three consequences: (a) the form's **Overtime** field looks like a pay control
+but isn't — OT pay comes from `TimeSlice` records, so editing the column changes only
+the display; (b) `late_minutes` / `undertime_minutes` *do* drive pay (the whole-salary
+restore and the "Late / UT" line read them) and are writable via crafted params, yet any
+manual value is silently overwritten the next time the clocks are edited; (c)
+`total_work_minutes` **is not a column at all** — it is a method, so assigning it raises
+`ActiveModel::UnknownAttributeError` and any request submitting it 500s (currently
+unreachable only because the form never renders it).
+*Recommendation:* permit only `employee_id`, `date`, `clock_in`, `clock_out`, and make
+the Overtime field read-only. Confirm with the owner first — HR may believe they are
+using that field.
 
-**L2 — Excel gross pay is now a text string, not a number.** *(new)*
+**L1 — `late_ut_amount` not editable via the form.** ✅ *(FIXED)* — now permitted in
+`amount_field_params` (`payrolls_controller.rb`).
+
+**L2 — Excel gross pay is a text string, not a number.** *(unchanged; still open)*
 `ExcelPayrollGenerator` writes gross pay as `"₱1,000.00"` (via `peso()`), while basic pay, deductions, and net remain numeric. Consequences: the cell can't be summed, and any template formula referencing gross breaks; it's also visually inconsistent (only gross is peso-formatted). Prefer applying an Excel currency **number format** to the cell (keep it numeric), and consider formatting all money cells consistently.
 
 **L3 — Form-entered reimbursements/overrides are dropped on re-generation.** *(new)*
@@ -75,21 +145,33 @@ SSS uses last month's actual gross; PhilHealth/Pag-IBIG use projected monthly (`
 **L7 — Stale doc comment.** *(unchanged)*
 `deduction_categories.rb` still references `Payroll#sync_column_deductions!`, which doesn't exist. Update the comment.
 
-### 3.3 Informational / nice-to-have
+### 3.3 Behaviours awaiting an owner decision
+
+These are policy calls, not defects — recorded so they are chosen rather than inherited.
+
+- **Re-generating over a non-draft payroll creates a duplicate.** `PayrollGenerator` clears only `status: "draft"`, and nothing at the DB level prevents two payrolls for the same employee and period. Reproduced: statuses `["approved", "draft"]` for one period.
+- **A complete-but-zero-minute day still draws a full day's allowance.** Clock in and out at 08:00 → `days_worked=1`, allowance paid, net = the allowance. Allowance is flat per day worked regardless of hours.
+- **Form-entered reimbursements and amount overrides are lost on re-generation** (L3 above).
+- **Deductions that exceed available pay are silently lost.** Only cash advances are ledger-backed; a ₱5,000 recurring deduction against ₱3,000 of pay just floors net at zero, with no carry-forward.
+- **Any signed-in user can view every payslip, salary and export** — only writes are role-gated.
+- **The `ND` `PayMultiplier` record is orphaned.** The rate lives in `PayrollGenerator::NIGHT_DIFF_RATE`, so editing that record does nothing. Either wire it up or delete the record.
+- **Statutory contributions are withheld on every run in a month**, with no proration — intentional, controlled by the per-employee toggles, but worth re-confirming each cycle.
+
+### 3.4 Informational / nice-to-have
 
 - **Multiple active advances have no combined cap** against take-home, and an edit-save collapses several same-labelled "Cash Advance" lines into one (total preserved). Fine functionally; note it.
-- **Night differential rate is hardcoded** (`* 0.10` in `PayrollGenerator`) instead of a `PayMultiplier`.
-- **No DB-level uniqueness** on `DailyTimeRecord (employee_id, date)`.
-- **Two-level shift resolution** remains subtle — keep new code going through the `effective_*` helpers.
+- **Rest-day classification is shift-basis** (the whole span takes the DTR date's status) while **holiday classification is per calendar day** (per slice). Defensible, but the two use different bases for an overnight shift.
+- **Two-level shift resolution** is now consulted **once, at record creation** (the shift snapshot). New code must read the DTR's `scheduled_*` helpers, never the employee.
 
 ---
 
 ## 4. Suggested remediation order
 
-1. ~~**M2** (cash-advance over-collection)~~ — ✅ fixed.
+1. **Deployment item 1** (PDF/Chromium) — decide before the next release; a core feature is non-functional in the image.
 2. **M1** (BigDecimal/centavos) — broad correctness; touches generator, calculator, `calculate_final_amounts!`.
 3. **M3** (verify statutory bases & current brackets) — regulatory correctness.
-4. **L1 / L2 / L3** — small, isolated fixes/clarifications with direct user impact.
-5. **M4 / L4 / L5 / L6 / L7** — cleanup and clarity; low risk.
+4. **§3.3 decisions** — cheap to implement once chosen; the duplicate-payroll one is the riskiest to leave.
+5. **L8 / L2 / L3** — small, isolated fixes with direct user impact.
+6. **M4 / L4 / L5 / L6 / L7**, deployment items 2–5 — cleanup, hardening; low risk.
 
-Each item is independent and individually testable against the 237-test suite.
+Each item is independent and individually testable against the 340-test suite.

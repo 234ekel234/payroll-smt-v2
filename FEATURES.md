@@ -69,12 +69,21 @@ The heart of the system. Pay is computed precisely from each employee's actual a
 
 - **Regular hours** at the base rate
 - **Overtime** (with a configurable grace period before OT counts)
-- **Night differential** for hours worked late at night
+- **Night differential** — a flat 10% of the base hourly rate for each hour worked
+  between 10 PM and 6 AM, added on top of whatever that hour already earns
 - **Holiday pay** — both regular and special non-working holidays
 - **Rest-day pay**
 - **Combined conditions** — the system correctly stacks rates when conditions overlap,
   e.g. overtime worked on a holiday that is also the employee's rest day
+- **Rest days and holidays are paid without a shift window** — no shift is scheduled
+  on those days, so work is paid from the actual clock-in and overtime begins after
+  8 paid hours rather than at the (irrelevant) shift end
 - **Late / undertime deductions** computed directly from attendance logs
+- **Attendance gaps are flagged, never guessed** — a time record missing a clock-in or
+  clock-out is marked *Incomplete* and skipped by payroll entirely, and the generation
+  message reports how many were left out
+- **Historically accurate**: each time record freezes the schedule it was measured
+  against, so changing a shift never re-prices days already worked
 - Each pay component is itemized and traceable, so every peso on the payslip can be explained
 
 **Government (statutory) deductions — fully automatic:**
