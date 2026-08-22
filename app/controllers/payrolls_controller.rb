@@ -172,6 +172,9 @@ class PayrollsController < ApplicationController
   def update
     if @payroll.update(payroll_params)
       @payroll.apply_amount_fields(amount_field_params)
+      # Editing the Cash Advance figure has to move the advance's balance and its
+      # payment ledger too, or the payslip and the balance drift apart for good.
+      @payroll.sync_cash_advance_ledger!
       @payroll.apply_reimbursements(reimbursement_params)
       @payroll.calculate_final_amounts!
       redirect_to @payroll, notice: "Payroll updated successfully."

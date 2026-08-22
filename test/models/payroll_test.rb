@@ -187,4 +187,132 @@ class PayrollTest < ActiveSupport::TestCase
     # max(100 - 500, 0) + 80
     assert_equal 80.0, payroll.net_pay.to_f
   end
+
+  # --- apply_amount_fields only clears what it can rebuild ---
+
+  test "apply_amount_fields keeps a column-backed line the form cannot rebuild" do
+    # A recurring master in a column-backed category whose name is not one of
+    # COLUMN_MAP's labels — there is no amount field that would restore it.
+    @payroll.payroll_deductions.create!(
+      amount: 250, category: :government_loan, label: "Pag Ibig Loan", note: "Recurring Deduction"
+    )
+
+    @payroll.apply_amount_fields("sss_amount" => 300, "hdmf_loan" => 0)
+
+    assert_equal 250.0, @payroll.reload.deduction_amount("Pag Ibig Loan"),
+                 "a line item with no matching amount field must survive an edit-save"
+    assert_equal 300.0, @payroll.deduction_amount("SSS")
+  end
+
+  test "apply_amount_fields leaves categories whose columns were not submitted" do
+    @payroll.payroll_deductions.create!(amount: 90, category: :goods, label: "Rice", note: "Rice")
+
+    # Only a statutory column is submitted; the goods column is absent entirely.
+    @payroll.apply_amount_fields("sss_amount" => 100)
+
+    assert_equal 90.0, @payroll.reload.deduction_amount("Rice")
+  end
+
+  test "apply_amount_fields still clears a submitted column left blank" do
+    @payroll.payroll_deductions.create!(amount: 90, category: :goods, label: "Rice", note: "Rice")
+
+    @payroll.apply_amount_fields("rice_deduction" => "")
+
+    assert_equal 0.0, @payroll.reload.deduction_amount("Rice")
+  end
+
+  # --- Cash-advance ledger stays in step with an edited payslip ---
+
+  def cash_advance_payroll(balance: 600, installment: 400, collected: 400, status: :active)
+    ca = employees(:one).cash_advances.create!(
+      principal: 1000, installment_amount: installment, balance: balance, status: status
+    )
+    ca.payments.create!(payroll: @payroll, amount: collected)
+    @payroll.payroll_deductions.create!(
+      amount: collected, category: :cash_advance, label: "Cash Advance", note: "Cash Advance Installment"
+    )
+    ca
+  end
+
+  test "reducing the Cash Advance figure refunds the difference to the advance" do
+    ca = cash_advance_payroll
+
+    @payroll.apply_amount_fields("cash_advance" => 150)
+    @payroll.sync_cash_advance_ledger!
+
+    assert_equal 850.0, ca.reload.balance.to_f, "600 outstanding + 250 refunded"
+    assert_equal 150.0, ca.payments.sum(:amount).to_f
+  end
+
+  test "clearing the Cash Advance figure removes the payment and restores the balance" do
+    ca = cash_advance_payroll
+
+    @payroll.apply_amount_fields("cash_advance" => 0)
+    @payroll.sync_cash_advance_ledger!
+
+    assert_equal 1000.0, ca.reload.balance.to_f
+    assert_empty ca.payments, "a zero installment is removed, not stored as a zero row"
+  end
+
+  test "raising the Cash Advance figure collects the difference from the advance" do
+    ca = cash_advance_payroll
+
+    @payroll.apply_amount_fields("cash_advance" => 500)
+    @payroll.sync_cash_advance_ledger!
+
+    assert_equal 500.0, ca.reload.balance.to_f, "600 outstanding - 100 further collected"
+    assert_equal 500.0, ca.payments.sum(:amount).to_f
+  end
+
+  test "a raise beyond the outstanding balance collects only what the advance owes" do
+    ca = cash_advance_payroll(balance: 100)
+
+    @payroll.apply_amount_fields("cash_advance" => 5000)
+    @payroll.sync_cash_advance_ledger!
+
+    assert_equal 0.0, ca.reload.balance.to_f, "cannot collect past the outstanding balance"
+    assert ca.paid_off?
+    assert_equal 500.0, ca.payments.sum(:amount).to_f, "400 already collected + the 100 still owed"
+  end
+
+  test "reducing the figure re-opens an advance that had been paid off" do
+    ca = cash_advance_payroll(balance: 0, status: :paid_off)
+
+    @payroll.apply_amount_fields("cash_advance" => 100)
+    @payroll.sync_cash_advance_ledger!
+
+    ca.reload
+    assert_equal 300.0, ca.balance.to_f
+    assert ca.active?
+  end
+
+  test "a cancelled advance is not revived by a ledger correction" do
+    ca = cash_advance_payroll(balance: 600, status: :cancelled)
+
+    @payroll.apply_amount_fields("cash_advance" => 100)
+    @payroll.sync_cash_advance_ledger!
+
+    ca.reload
+    assert_equal 900.0, ca.balance.to_f
+    assert ca.cancelled?, "a written-off advance stays written off"
+  end
+
+  test "an unchanged Cash Advance figure leaves the ledger untouched" do
+    ca = cash_advance_payroll
+
+    @payroll.apply_amount_fields("cash_advance" => 400)
+    assert_no_difference -> { CashAdvancePayment.count } do
+      @payroll.sync_cash_advance_ledger!
+    end
+    assert_equal 600.0, ca.reload.balance.to_f
+  end
+
+  test "sync is a no-op when nothing was collected against an advance" do
+    @payroll.payroll_deductions.create!(
+      amount: 300, category: :cash_advance, label: "Cash Advance", note: "manual"
+    )
+
+    assert_nothing_raised { @payroll.sync_cash_advance_ledger! }
+    assert_equal 300.0, @payroll.reload.deduction_amount("Cash Advance")
+  end
 end

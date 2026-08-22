@@ -116,12 +116,21 @@ class Payroll < ApplicationRecord
     tardy_minutes_total - late_forgiven_minutes_total
   end
 
-  # Peso value of the tardiness, using the same 8-hour/day basis as pay generation
-  # (basic_rate ÷ 8 hrs ÷ 60 min). Pass a precomputed minute count to avoid a
-  # second query when the caller already has it.
+  # Peso value of the tardiness, on the same per-day basis as pay generation: the
+  # daily rate over the period's scheduled paid hours, not a fixed eight. Pass a
+  # precomputed minute count to avoid a second query when the caller already has it.
   def late_pay_equivalent(minutes = tardy_minutes_total)
-    per_minute = daily_rate.to_f / 8.0 / 60.0
-    (minutes.to_i * per_minute).round(2)
+    (minutes.to_i * per_minute_rate).round(2)
+  end
+
+  # The daily rate spread over one scheduled paid minute. Averaged across the
+  # period's days, which is exact whenever they share a schedule (the normal case)
+  # and a fair blend when a period straddles a schedule change. The generator
+  # itself values each day separately — this is the payslip's summary figure.
+  def per_minute_rate
+    bases = daily_time_records.complete.map(&:paid_minutes_basis)
+    basis = bases.any? ? bases.sum.to_f / bases.size : DailyTimeRecord::DEFAULT_PAID_MINUTES
+    daily_rate.to_f / basis
   end
 
   # --- CORE LOGIC ---
@@ -261,15 +270,81 @@ class Payroll < ApplicationRecord
   def apply_amount_fields(fields)
     fields = fields.to_h.transform_keys(&:to_s)
 
-    payroll_deductions.where(category: DeductionCategories::COLUMN_BACKED_CATEGORIES).delete_all
+    # Rebuild only what this form can actually recreate: a line item is cleared
+    # when its category is column-backed AND its label is one the submitted fields
+    # will rewrite. Clearing the whole category deleted every line item in it,
+    # including ones no field maps to — a recurring "Pag Ibig Loan"
+    # (government_loan) or "Rice Allowance" (goods) has no matching amount field,
+    # so an edit-save wiped it with nothing left to restore it and the deduction
+    # silently vanished from the payslip. Scoping to the submitted columns also
+    # means a partial form only touches the fields it actually sent.
+    submitted = DeductionCategories::COLUMN_MAP.select { |column, _| fields.key?(column.to_s) }
 
-    DeductionCategories::COLUMN_MAP.each do |column, meta|
-      next unless fields.key?(column.to_s)
+    payroll_deductions
+      .where(category: DeductionCategories::COLUMN_BACKED_CATEGORIES)
+      .where(label: submitted.values.map { |meta| meta[:label] })
+      .delete_all
 
+    submitted.each do |column, meta|
       amount = fields[column.to_s].to_f
       next if amount.zero?
 
       build_deduction_line_item(meta[:label], meta[:category], amount, statutory_kind: meta[:statutory_kind])
+    end
+  end
+
+  # Reconciles the cash-advance ledger with an edited "Cash Advance" total.
+  #
+  # Generation collects installments through apply_cash_advances, which decrements
+  # each advance's balance and records a CashAdvancePayment. The edit path only
+  # rewrote the line item, so changing the figure on the payslip left the balance
+  # decremented by the ORIGINAL installment: the ledger and the payslip drifted
+  # apart permanently, and destroying the payroll then refunded the ledger amount
+  # rather than what was actually withheld.
+  #
+  # The difference is absorbed by this payroll's payments in order, bounded on both
+  # sides — a payment can never drop below zero, and an increase can never collect
+  # more than the advance still owes. A raise beyond every advance's outstanding
+  # balance is left on the line item as the manual override the operator typed, but
+  # is not booked against an advance; there is no advance left to book it to.
+  def sync_cash_advance_ledger!
+    payments = cash_advance_payments.includes(:cash_advance).order(:id).to_a
+    return if payments.empty?
+
+    # Read the total back from the database: apply_amount_fields writes through the
+    # association, so the in-memory copy the edit was loaded with is stale.
+    new_total = payroll_deductions.where(category: :cash_advance, label: "Cash Advance").sum(:amount).to_f
+    delta = (new_total - payments.sum { |p| p.amount.to_f }).round(2)
+    return if delta.zero?
+
+    transaction do
+      payments.each do |payment|
+        break if delta.zero?
+        advance = payment.cash_advance
+        next unless advance
+
+        applied = if delta.negative?
+          # Refunding: give back at most what this payment collected.
+          [ delta, -payment.amount.to_f ].max
+        else
+          # Collecting more: never beyond what the advance still owes.
+          [ delta, advance.balance.to_f ].min
+        end.round(2)
+        next if applied.zero?
+
+        advance.balance = (advance.balance.to_f - applied).round(2)
+        # A cancelled advance stays cancelled — it was written off, and a balance
+        # movement is not a reason to revive it.
+        advance.status = (advance.balance.to_f <= 0 ? :paid_off : :active) unless advance.cancelled?
+        advance.save!
+
+        new_amount = (payment.amount.to_f + applied).round(2)
+        # CashAdvancePayment requires a positive amount, so a fully-refunded
+        # installment is removed rather than stored as a zero row.
+        new_amount.zero? ? payment.destroy! : payment.update!(amount: new_amount)
+
+        delta = (delta - applied).round(2)
+      end
     end
   end
 
