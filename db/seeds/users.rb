@@ -1,7 +1,7 @@
 # Seeds the first sign-in user. Idempotent — safe to re-run.
 #
 # Override the defaults via environment variables:
-#   ADMIN_EMAIL=you@servicemasterph.com ADMIN_PASSWORD=secret ADMIN_NAME="Your Name" bin/rails db:seed
+#   ADMIN_EMAIL=you@gmail.com ADMIN_PASSWORD=secret ADMIN_NAME="Your Name" bin/rails db:seed
 #
 # Roles are added in a later phase; for now every user has full access.
 
