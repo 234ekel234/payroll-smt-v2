@@ -315,7 +315,40 @@ Click **Update & Recalculate Payroll** to save. Net pay is recalculated automati
 
 ### Viewing a Payslip
 
-Click **View** on any payroll record to see the payslip. It shows the gross pay breakdown (basic, overtime, holiday, absent holiday pay, allowance), all deductions itemised, any **Reimbursements** (additions), and net pay. A **Late** tile shows total late minutes and their peso equivalent **for reference only** — because pay is minute-based, lateness is already reflected in basic pay and is never deducted twice.
+Click **View** on any payroll record to see the payslip. It shows the gross pay
+breakdown (basic, overtime, rest day, holiday, night differential, allowance), all
+deductions itemised, any **Reimbursements** (additions), and net pay.
+
+Across the top is a row of tiles summarising the time behind those figures. Each
+one reports the time worked **and what it comes to in days** — a day being that
+employee's own scheduled paid hours, so a full shift reads as `1 day` whether they
+are rostered 8 hours or 11.
+
+| Tile | Shows |
+|---|---|
+| **Gross Presence** | Total time on the clock, and the number of **days worked** — the calendar count that drives the daily allowance |
+| **Regular** | Ordinary working time |
+| **Holiday/RD** | Time worked on rest days and holidays |
+| **Overtime** | All overtime, including overtime worked on rest days and holidays |
+| **Night Diff** | Time worked between 10:00 PM and 6:00 AM |
+| **Late / UT** | Late plus undertime minutes, with the forgiven share marked |
+
+Two things to know when reading them:
+
+- **The tiles overlap on purpose.** Overtime and Night Differential are premiums
+  layered on top of a day, not separate kinds of day, so their minutes are also
+  counted under Regular or Holiday/RD. The tiles are not meant to add up to total
+  time worked.
+- **Overtime on a rest day or holiday is paid within the Holiday/RD figure**, at
+  that day's premium rate, not under Overtime Pay. When that happens the Overtime
+  tile notes how much (`incl. 2h 00m at premium rates`), so the hours and the peso
+  figures can be reconciled.
+
+The **Late / UT** tile reports the *true* lateness, including any minutes waived by
+the 5-minute grace, which are marked separately as forgiven. Gross pay always shows
+the whole scheduled day; the unforgiven part is charged back as the itemised
+**Late / UT** deduction, so net pay is the same as a purely minute-based figure
+(see [How Pay Is Computed](#9-how-pay-is-computed)).
 
 ### Printing Payslips
 
