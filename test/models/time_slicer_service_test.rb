@@ -298,6 +298,91 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     assert_equal 0, result[:overtime_minutes]
   end
 
+  test "a pre-dawn start is cut at 06:00 and only the dark hours draw night diff" do
+    # The night that ENDS at 06:00 began the evening before, which is outside the
+    # boundary loop's range when the clock-in is itself in the small hours — so only
+    # the NEXT day's 06:00 was emitted and the morning went uncut. build_slice reads
+    # the start hour, so one slice running 04:00 straight through to the break was
+    # billed as night differential end to end.
+    dawn = Employee.create!(
+      name: "Dawn Worker", person_id: "TST002", basic_rate: 800.0,
+      shift_start: "04:00:00", shift_end: "13:00:00",
+      break_start: "08:00:00", break_end: "09:00:00",
+      work_days: Date::DAYNAMES
+    )
+    dtr = DailyTimeRecord.new(employee: dawn, date: Date.parse(WORK_DAY))
+    dtr.clock_in  = Time.zone.parse("#{WORK_DAY} 04:00")
+    dtr.clock_out = Time.zone.parse("#{WORK_DAY} 13:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 120, result[:night_diff_minutes], "only 04:00-06:00 is night, not the whole morning"
+    assert_equal 480, result[:total_work_minutes]
+  end
+
+  test "a rest day starting before dawn draws night diff only until 06:00" do
+    dtr = make_dtr(date: REST_DAY, clock_in: "04:00", clock_out: "14:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 120, result[:night_diff_minutes], "04:00-06:00, not the full 04:00-12:00 span"
+    assert_equal 540, result[:total_work_minutes]
+  end
+
+  test "a shift spanning midnight into morning splits at 06:00" do
+    dtr = make_dtr(date: REST_DAY, clock_in: "00:30", clock_out: "09:00")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 330, result[:night_diff_minutes], "00:30-06:00"
+  end
+
+  test "an overnight shift still counts night diff across the whole dark span" do
+    # The regression guard for the fix above: adding this day's 06:00 must not
+    # disturb the case that already worked.
+    night = Employee.create!(
+      name: "Night Worker", person_id: "TST003", basic_rate: 800.0,
+      shift_start: "22:00:00", shift_end: "07:00:00",
+      break_start: "02:00:00", break_end: "03:00:00",
+      work_days: Date::DAYNAMES
+    )
+    dtr = DailyTimeRecord.new(employee: night, date: Date.parse(WORK_DAY))
+    dtr.clock_in  = Time.zone.parse("#{WORK_DAY} 22:00")
+    dtr.clock_out = Time.zone.parse("#{WORK_DAY} 07:00") + 1.day
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 420, result[:night_diff_minutes], "22:00-06:00 less the 02:00-03:00 break"
+    assert_equal 480, result[:total_work_minutes]
+  end
+
+  test "overtime past the grace pays every minute past the line, not just the excess" do
+    dtr = make_dtr(date: WORK_DAY, clock_in: "08:00", clock_out: "17:31")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 31, result[:overtime_minutes], "the grace is a threshold, not a deduction"
+    assert_equal 511, result[:total_work_minutes]
+  end
+
+  test "overtime inside the grace is unpaid, not merely unlabelled" do
+    dtr = make_dtr(date: WORK_DAY, clock_in: "08:00", clock_out: "17:30")
+    result = TimeSlicerService.new(dtr).run
+
+    assert_equal 0, result[:overtime_minutes]
+    assert_equal 480, result[:total_work_minutes], "the sub-grace minutes are dropped"
+  end
+
+  test "premium-day overtime uses the same 30-minute grace" do
+    assert_equal 0,  TimeSlicerService.new(make_dtr(date: REST_DAY, clock_in: "08:00", clock_out: "17:30")).run[:overtime_minutes]
+    assert_equal 31, TimeSlicerService.new(make_dtr(date: REST_DAY, clock_in: "08:00", clock_out: "17:31")).run[:overtime_minutes]
+  end
+
+  test "late and undertime together always account for exactly the paid day" do
+    # The peso add-back and the matching deduction both key off these counts, so
+    # late + undertime + worked must equal the 480-minute scheduled day exactly.
+    [ [ "08:00", "12:30" ], [ "08:00", "13:00" ], [ "08:00", "08:01" ], [ "12:30", "17:00" ], [ "09:00", "16:00" ] ].each do |cin, cout|
+      r = TimeSlicerService.new(make_dtr(date: WORK_DAY, clock_in: cin, clock_out: cout)).run
+      assert_equal 480, r[:late_minutes] + r[:undertime_minutes] + r[:total_work_minutes],
+                   "#{cin}-#{cout} did not account for the whole paid day"
+    end
+  end
+
   test "night differential boundaries hold when the system zone is not Manila" do
     # The boundaries were built with Date#to_time, which resolves in the SYSTEM
     # zone rather than Time.zone — on a UTC host every 22:00/06:00 cut landed
@@ -307,6 +392,40 @@ class TimeSlicerServiceTest < ActiveSupport::TestCase
     with_system_zone("UTC") do
       result = TimeSlicerService.new(dtr).run
       assert_equal 60, result[:night_diff_minutes]
+    end
+  end
+
+  test "shift boundaries hold when the system zone is EAST of Manila" do
+    # normalize_time built the day through Date#to_time — midnight in the SYSTEM
+    # zone. Converted into Asia/Manila that lands on the PREVIOUS day whenever the
+    # host is east of Manila, so every shift boundary was pinned to the wrong date
+    # and the day sliced against yesterday's schedule. Hosts west of Manila (and
+    # anything with TZ=Asia/Manila) mask it entirely, which is why it survived.
+    dtr = make_dtr(date: WORK_DAY, clock_in: "08:00", clock_out: "17:00")
+
+    # Every zone here is ahead of +08:00, so each one reproduced the old failure.
+    %w[Asia/Tokyo Australia/Sydney Pacific/Auckland].each do |zone|
+      with_system_zone(zone) do
+        result = TimeSlicerService.new(dtr).run
+
+        assert_equal 480, result[:total_work_minutes], "#{zone}: a full 8h day, break excluded"
+        assert_equal 0, result[:late_minutes],      "#{zone}: an on-time arrival is not late"
+        assert_equal 0, result[:undertime_minutes], "#{zone}: a full day is not undertime"
+        assert_equal 0, result[:overtime_minutes],  "#{zone}: a full day is not overtime"
+      end
+    end
+  end
+
+  test "the whole paid day is still accounted for on a host east of Manila" do
+    # The sharper symptom: with the shift pinned to the wrong date, clock_in sits
+    # a full day after shift_end, so the tardiness clamps collapse and the day
+    # stops adding up.
+    with_system_zone("Pacific/Auckland") do
+      r = TimeSlicerService.new(make_dtr(date: WORK_DAY, clock_in: "09:00", clock_out: "16:00")).run
+
+      assert_equal 60, r[:late_minutes]
+      assert_equal 60, r[:undertime_minutes]
+      assert_equal 480, r[:late_minutes] + r[:undertime_minutes] + r[:total_work_minutes]
     end
   end
 

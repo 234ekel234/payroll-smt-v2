@@ -119,9 +119,21 @@ class TimeSlicerService
     # Asia/Manila every night-differential boundary lands hours off.
     (c_in.to_date..effective_out.to_date).each do |d|
       ns = d.in_time_zone.change(hour: NIGHT_START_HOUR)
-      ne = (d + 1).in_time_zone.change(hour: NIGHT_END_HOUR)
       b << ns if ns.between?(c_in, effective_out)
-      b << ne if ne.between?(c_in, effective_out)
+
+      # BOTH this day's 06:00 and the next day's. The night that ends on day d
+      # started the evening BEFORE, so when the clock-in itself falls in the small
+      # hours (a pre-dawn or rest-day early start) that evening is outside the
+      # iteration range and only the next day's 06:00 was ever emitted — leaving the
+      # morning uncut. The slice then ran from the small hours straight through to
+      # the break, and build_slice reads the START hour, so the whole span was
+      # billed as night differential: an 04:00-13:00 shift drew 240 night minutes
+      # instead of 120, and a 04:00-14:00 rest day drew 480 instead of 120.
+      [ d, d + 1 ].each do |nd|
+        ne = nd.in_time_zone.change(hour: NIGHT_END_HOUR)
+        b << ne if ne.between?(c_in, effective_out)
+      end
+
       midnight = (d + 1).in_time_zone
       b << midnight if midnight.between?(c_in, effective_out)
     end
@@ -290,8 +302,17 @@ class TimeSlicerService
 
   def normalize_time(t)
     return nil unless t
-    # Pin the time from the template/column to the specific DTR date in Asia/Manila
-    @date.to_time.in_time_zone.change(hour: t.hour, min: t.min, sec: t.sec)
+    # Pin the clock face from the schedule snapshot to this DTR's date in Asia/Manila.
+    #
+    # Through `Date#in_time_zone`, never `Date#to_time`. The latter builds midnight
+    # in the SYSTEM zone, and converting that into Asia/Manila lands on the PREVIOUS
+    # day whenever the host sits east of Manila — so every shift boundary for the
+    # day was pinned to the wrong date and the whole day sliced against a schedule
+    # that belonged to yesterday. Hosts west of Manila (or any host with
+    # TZ=Asia/Manila, which docker-compose.yml supplies) happened to mask it, which
+    # is exactly why it survived: it is invisible until the deploy target moves.
+    # Same rule as the 22:00/06:00 night boundaries in generate_slices.
+    @date.in_time_zone.change(hour: t.hour, min: t.min, sec: t.sec)
   end
 
   def summarize(slices)
