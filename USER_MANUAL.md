@@ -531,6 +531,20 @@ Two things follow from that formula:
   refund is always paid in full, even when deductions have zeroed out the salary, and it
   never affects a contribution basis.
 
+### Rounding
+
+Pay is calculated by the minute, so individual figures rarely land on an exact centavo.
+Each component — basic, overtime, rest day, holiday, night differential, allowance — is
+**rounded to centavos first**, and gross is the total of those rounded figures.
+
+That means **the lines on a payslip always add up to the printed total**. If you sum the
+earnings column by hand you will get the gross exactly, and the same for the deductions
+column against total deductions.
+
+> Payrolls generated before this rule was introduced kept unrounded component values, so
+> their earnings lines can differ from the printed gross by a centavo. Re-generate the
+> period to correct it.
+
 ### Worked example — six days with contributions
 
 Five ordinary days plus one regular holiday worked, all three statutory contributions on:
