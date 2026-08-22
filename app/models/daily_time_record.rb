@@ -90,7 +90,10 @@ class DailyTimeRecord < ApplicationRecord
     shift_out = pin_to_clock(scheduled_shift_end)
     return nil unless shift_in && shift_out
 
-    shift_out += 1.day if shift_out <= shift_in # overnight shift
+    # Strictly less-than, matching TimeSlicerService. An END EQUAL to the start is
+    # a zero-length schedule, not a 24-hour one — rolling it forward would price a
+    # nonsense row as a 24-hour day instead of falling back to the standard one.
+    shift_out += 1.day if shift_out < shift_in # overnight shift
 
     paid = (((shift_out - shift_in) / 60).to_i - scheduled_break_minutes(shift_in, shift_out))
     paid.positive? ? paid : nil
@@ -135,8 +138,13 @@ class DailyTimeRecord < ApplicationRecord
     break_out = pin_to_clock(scheduled_break_end)
     return 0 unless break_in && break_out
 
+    # Both comparisons are strictly less-than, exactly as TimeSlicerService
+    # normalizes them. With `<=` on the second, a zero-length break (start equal
+    # to end) rolled forward a full day and swallowed the rest of the shift: an
+    # 08:00-17:00 day measured 240 paid minutes instead of 540, doubling the
+    # hourly rate while the slicer still produced a full day of slices.
     break_in  += 1.day if break_in < shift_in
-    break_out += 1.day if break_out <= break_in
+    break_out += 1.day if break_out < break_in
 
     overlap_start = [ break_in,  shift_in  ].max
     overlap_end   = [ break_out, shift_out ].min

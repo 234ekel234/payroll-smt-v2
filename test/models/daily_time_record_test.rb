@@ -315,6 +315,48 @@ class DailyTimeRecordTest < ActiveSupport::TestCase
     assert_equal 100.0, record.hourly_rate(800), "never divides the rate by zero"
   end
 
+  # Both normalizations use strictly less-than, exactly as TimeSlicerService does.
+  # With `<=`, an end EQUAL to its start was read as a rollover to the next day.
+
+  test "a zero-length break removes nothing from the paid day" do
+    record = record_with_schedule(
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "12:00:00"
+    )
+
+    assert_equal 540, record.scheduled_paid_minutes,
+                 "a break with no duration is not a 21-hour break"
+    assert_equal 88.89, record.hourly_rate(800).round(2)
+  end
+
+  test "a zero-length shift falls back rather than pricing a 24-hour day" do
+    record = record_with_schedule(
+      shift_start: "08:00:00", shift_end: "08:00:00",
+      break_start: "12:00:00", break_end: "13:00:00"
+    )
+
+    assert_nil record.scheduled_paid_minutes
+    assert_equal DailyTimeRecord::DEFAULT_PAID_MINUTES, record.paid_minutes_basis
+  end
+
+  test "the basis matches the minutes the slicer actually produces" do
+    # The invariant the divisor exists to serve: a full scheduled day must pay
+    # exactly one daily rate, so the divisor and the slice total have to agree.
+    [ [ "08:00:00", "17:00:00", "12:00:00", "13:00:00", 8, 17 ],
+      [ "08:00:00", "17:00:00", "12:00:00", "12:00:00", 8, 17 ],
+      [ "08:00:00", "17:00:00", nil,        nil,        8, 17 ],
+      [ "22:00:00", "06:00:00", "02:00:00", "03:00:00", 22, 6 ] ].each do |ss, se, bs, be, in_h, out_h|
+      record = record_with_schedule(shift_start: ss, shift_end: se, break_start: bs, break_end: be)
+      record.clock_in  = Time.zone.local(@date.year, @date.month, @date.day, in_h, 0)
+      record.clock_out = Time.zone.local(@date.year, @date.month, @date.day, out_h, 0)
+      record.clock_out += 1.day if record.clock_out < record.clock_in
+
+      assert_equal record.paid_minutes_basis,
+                   TimeSlicerService.new(record).run[:total_work_minutes],
+                   "#{ss}-#{se} break #{bs.inspect}-#{be.inspect}: divisor and slices disagree"
+    end
+  end
+
   test "a break longer than the shift cannot produce a zero or negative basis" do
     record = record_with_schedule(
       shift_start: "08:00:00", shift_end: "09:00:00",
