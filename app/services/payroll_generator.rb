@@ -145,6 +145,18 @@ class PayrollGenerator
     totals[:holiday_pay] += absent_pay
 
     # 4. Final Gross Calculation
+    #
+    # Round every component to centavos BEFORE totalling, and build gross from the
+    # rounded parts. Only gross_pay and net_pay carry `scale: 2` in the schema —
+    # basic_pay, overtime_pay and the rest have no scale, so they stored whatever
+    # the float arithmetic produced (`basic_pay: 6110.005`,
+    # `overtime_pay: 39.16666666666666`). Gross was then rounded from those raw
+    # values while the payslip printed each line rounded, so the lines did not add
+    # up to the total an employee was paid: 6110.01 + 39.17 + 260.00 = 6409.18
+    # against a gross of 6409.17. A payslip has to reconcile against itself.
+    totals.transform_values! { |v| v.round(2) }
+    total_allowance = total_allowance.round(2)
+
     gross_pay = (totals.values.sum + total_allowance).round(2)
 
     # 4. Create Payroll Record

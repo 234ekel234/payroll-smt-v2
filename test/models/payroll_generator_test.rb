@@ -212,6 +212,67 @@ class PayrollGeneratorTest < ActiveSupport::TestCase
     assert_equal 1600.0, payroll.gross_pay.to_f, "two full days, each worth one daily rate"
   end
 
+  # --- The payslip must reconcile against itself ---
+  # Only gross_pay and net_pay carry scale: 2 in the schema. The component columns
+  # have no scale, so they stored raw float arithmetic (basic_pay 6110.005,
+  # overtime_pay 39.16666666666666) while the payslip printed each line rounded —
+  # and the printed lines did not add up to the printed total.
+
+  COMPONENTS = %i[basic_pay allowance overtime_pay rest_day_pay holiday_pay night_diff_pay].freeze
+
+  def assert_payslip_reconciles(payroll, message)
+    printed = COMPONENTS.sum { |c| payroll.public_send(c).to_f.round(2) }
+    assert_equal payroll.gross_pay.to_f, printed.round(2), message
+  end
+
+  test "every pay component is stored rounded to centavos" do
+    # 210 minutes of undertime at 470/day: 210 x 58.75/60 = 205.625, which rounds
+    # to 205.63 on the restore and left basic_pay holding 6110.005.
+    employee = Employee.create!(
+      name: "Centavo", person_id: "TPG-CENT", basic_rate: 470.0, allowance_per_day: 20.0,
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00", work_days: Date::DAYNAMES
+    )
+    dates = (0..12).map { |i| @start_date + i }
+    dates.each_with_index do |date, i|
+      out_hour, out_min = case i
+      when 0    then [ 17, 32 ] # 32 minutes of overtime, once
+      when 1..7 then [ 16, 30 ] # 30 min short x 7 = 210 min undertime
+      else           [ 17, 0 ]
+      end
+      DailyTimeRecord.create!(
+        employee: employee, date: date,
+        clock_in:  Time.zone.local(date.year, date.month, date.day, 8, 0),
+        clock_out: Time.zone.local(date.year, date.month, date.day, out_hour, out_min)
+      )
+    end
+
+    # Precondition: this is the shape that produced basic_pay 6110.005 in the wild.
+    assert_equal 210, employee.daily_time_records.sum(:undertime_minutes)
+    assert_equal 32,  employee.daily_time_records.sum(:overtime_minutes)
+
+    PayrollGenerator.new(start_date: dates.first, end_date: dates.last, employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: dates.first)
+
+    COMPONENTS.each do |component|
+      value = payroll.public_send(component).to_f
+      assert_equal value.round(2), value, "#{component} was stored unrounded: #{value}"
+    end
+    assert_payslip_reconciles payroll, "the printed earnings lines must add up to gross"
+  end
+
+  test "the payslip reconciles across premium days and night differential" do
+    employee = night_shift_employee(work_days: Date::DAYNAMES[1..5])
+    night_shift_on(employee, @start_date)          # ordinary day, night hours
+    night_shift_on(employee, Date.new(2026, 4, 11)) # a Saturday — rest day
+
+    PayrollGenerator.new(start_date: @start_date, end_date: Date.new(2026, 4, 11),
+                         employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: @start_date)
+
+    assert_payslip_reconciles payroll, "night differential and rest-day pay must reconcile too"
+  end
+
   test "tardiness on a long day is valued at that day's rate and stays net-neutral" do
     employee = long_shift_employee
     # 45 min late, 30 min early out — 75 paid minutes lost from an 11-hour day.
