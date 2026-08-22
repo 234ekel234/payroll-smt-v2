@@ -18,8 +18,9 @@ Supported companies: A&W, DJWA Enterprises and Home, JustWin, Master Cement Trad
 6. [Deductions](#6-deductions)
 7. [Government Deduction Brackets](#7-government-deduction-brackets)
 8. [Payroll](#8-payroll)
-9. [Reports](#9-reports)
-10. [Tips and Common Workflows](#10-tips-and-common-workflows)
+9. [How Pay Is Computed](#9-how-pay-is-computed)
+10. [Reports](#10-reports)
+11. [Tips and Common Workflows](#11-tips-and-common-workflows)
 
 ---
 
@@ -331,7 +332,224 @@ Two Excel exports are available from the payroll list toolbar (apply filters fir
 
 ---
 
-## 9. Reports
+## 9. How Pay Is Computed
+
+This section explains how the system arrives at a peso figure, with worked examples.
+Every amount below was produced by running the payroll system itself.
+
+All examples use a **₱800.00 daily rate** and the shift **8:00 AM – 5:00 PM** with an
+unpaid break of **12:00 – 1:00 PM**, unless stated otherwise.
+
+### The hourly rate
+
+The daily rate is the unit: it is what **one full scheduled day** of work is worth.
+Because pay is calculated by the minute, the daily rate is spread over the hours that
+day is actually scheduled for.
+
+```
+hourly rate = daily rate ÷ scheduled PAID hours per day
+
+scheduled paid hours = shift span − unpaid break
+```
+
+The divisor is **that employee's own scheduled hours, not a flat eight**. An employee
+rostered 6:00 AM – 6:00 PM with a one-hour unpaid break works 11 paid hours, so their
+hourly rate is the daily rate ÷ 11. A full day of work always pays exactly one daily
+rate, whatever the shift length.
+
+| Shift | Unpaid break | Paid hours | Hourly rate | A full day pays |
+|---|---|---|---|---|
+| 8:00 AM – 5:00 PM | 12:00 – 1:00 PM | 8.00 | ₱100.00 | ₱800.00 |
+| 7:30 AM – 4:30 PM | 12:00 – 1:00 PM | 8.00 | ₱100.00 | ₱800.00 |
+| 8:00 AM – 4:00 PM | none | 8.00 | ₱100.00 | ₱800.00 |
+| 6:00 AM – 6:00 PM | 12:00 – 1:00 PM | 11.00 | ₱72.73 | ₱800.00 |
+| 10:00 PM – 7:00 AM | 2:00 – 3:00 AM | 8.00 | ₱100.00 | ₱800.00 |
+
+If a record carries no usable schedule at all, the system falls back to a standard
+8-hour day so a rate can always be computed.
+
+### A full ordinary day, step by step
+
+Clock in 8:00 AM, clock out 5:00 PM. The slicer cuts the span at the break, leaving two
+paid segments:
+
+| Segment | Minutes | Classification | Amount |
+|---|---|---|---|
+| 8:00 AM – 12:00 PM | 240 | REGULAR 100% | ₱400.00 |
+| 12:00 – 1:00 PM | 60 | *unpaid break* | — |
+| 1:00 – 5:00 PM | 240 | REGULAR 100% | ₱400.00 |
+| **Gross** | **480 paid** | | **₱800.00** |
+
+### Late and undertime
+
+- **Late has a 5-minute grace.** Arriving 5 minutes late or less is fully forgiven — the
+  employee is paid the whole day and nothing is deducted. Past the threshold nothing is
+  waived: the 6th late minute costs all 6.
+- **Undertime has no grace.** Every minute short of shift end counts from the first one.
+- **Neither is counted on rest days or holidays.** There is no scheduled salary to
+  restore — premium work is simply paid for the hours actually worked.
+
+Gross pay always shows the **whole scheduled day**. The tardiness then appears as a
+single itemized **Late / UT** deduction, so the payslip shows the full salary and
+exactly what was taken off rather than a quietly shortened gross. Net pay is identical
+either way.
+
+| Attendance | Late | Undertime | Gross | Late / UT | Net effect |
+|---|---|---|---|---|---|
+| 8:05 AM – 5:00 PM | 5 min | — | ₱800.00 | ₱0.00 | ₱800.00 |
+| 8:06 AM – 5:00 PM | 6 min | — | ₱800.00 | −₱10.00 | ₱790.00 |
+| 8:00 AM – 4:30 PM | — | 30 min | ₱800.00 | −₱50.00 | ₱750.00 |
+| 8:20 AM – 4:40 PM | 20 min | 20 min | ₱800.00 | −₱66.67 | ₱733.33 |
+
+### Overtime
+
+Overtime begins at **shift end** on an ordinary working day, and after **8 paid hours**
+on a rest day or holiday (where no shift is scheduled).
+
+Overtime must run **more than 30 minutes** past that point before any of it counts —
+overtime is authorised in advance, so a few minutes past shift end is clock-queue time
+rather than work. Inside the grace those minutes are not paid. Once the grace is
+cleared, **all** the excess is paid at the overtime rate, including the first 30 minutes.
+
+| Clock out | Past shift end | Paid as | Gross |
+|---|---|---|---|
+| 5:00 PM | — | 480m regular | ₱800.00 |
+| 5:15 PM | 15 min | 480m regular *(inside grace)* | ₱800.00 |
+| 5:30 PM | 30 min | 480m regular *(inside grace)* | ₱800.00 |
+| 5:31 PM | 31 min | 480m regular + 31m at 125% | ₱864.58 |
+| 7:00 PM | 2 hrs | 480m regular + 120m at 125% | ₱1,050.00 |
+
+### Night differential
+
+A flat **10% of the base hourly rate** for each minute worked between **10:00 PM and
+6:00 AM**, added on top of whatever that hour already earns. Minutes inside the unpaid
+break do not count.
+
+It does **not** compound with the day's premium — an hour of darkness is worth the same
+on a rest day as on an ordinary day:
+
+```
+night hour pays = (day's multiplier + 0.10) × hourly rate
+```
+
+Full night shift, 10:00 PM – 7:00 AM with a 2:00 – 3:00 AM break:
+
+| Segment | Minutes | Paid at | Amount |
+|---|---|---|---|
+| 10:00 PM – 12:00 AM | 120 | REGULAR 100% *(night)* | ₱200.00 |
+| 12:00 – 2:00 AM | 120 | REGULAR 100% *(night)* | ₱200.00 |
+| 2:00 – 3:00 AM | 60 | *unpaid break* | — |
+| 3:00 – 6:00 AM | 180 | REGULAR 100% *(night)* | ₱300.00 |
+| 6:00 – 7:00 AM | 60 | REGULAR 100% | ₱100.00 |
+| Night differential | 420 | 10% of base rate | ₱70.00 |
+| **Gross** | **480 paid** | | **₱870.00** |
+
+### Rest days and holidays
+
+On a rest day or holiday the shift window does not apply — every hour clocked counts,
+from whenever the employee started. Rates come from **Pay Multipliers** (see
+[Pay Multipliers](#5-pay-multipliers)).
+
+A full day, 8:00 AM – 5:00 PM, with the rest day falling on Sunday:
+
+| Day type | Classified as | Gross |
+|---|---|---|
+| Ordinary working day | REGULAR 100% | ₱800.00 |
+| Rest day | RD 130% | ₱1,040.00 |
+| Rest day + 2 hrs overtime | RD + RD-OT | ₱1,378.00 |
+| Special non-working holiday | SNWH 130% | ₱1,040.00 |
+| Regular holiday | RH 200% | ₱1,600.00 |
+| Regular holiday + 2 hrs overtime | RH + RH-OT | ₱2,120.00 |
+| Regular holiday on a rest day | RH-RD 260% | ₱2,080.00 |
+| Regular holiday, absent, **present** the day before | day-before rule | ₱800.00 |
+| Regular holiday, absent, **absent** the day before | not qualified | ₱0.00 |
+
+**The day-before rule** pays one full daily rate to an employee who was absent on a
+**regular holiday**, provided they were present on the last scheduled working day before
+it. The system looks up to 14 days back, including into the previous pay period. It does
+not apply to special non-working days, or when the holiday falls on the employee's rest
+day.
+
+### Allowance
+
+The daily allowance is paid for each **day actually worked** and added to gross.
+Incomplete records draw no allowance — the day was never established as worked.
+
+```
+allowance = allowance per day × days worked
+```
+
+For example, a period containing 2 complete records and 1 incomplete record at a ₱100
+daily allowance gives **days worked = 2** and **allowance = ₱200.00**.
+
+### Gross and net
+
+```
+gross = basic + overtime + rest day + holiday + night differential + allowance
+
+net   = max( gross − deductions , 0 ) + reimbursements
+```
+
+Two things follow from that formula:
+
+- **Net pay never goes negative.** Deductions beyond the salary are not carried forward
+  automatically.
+- **Reimbursements are added after the zero floor**, and are never part of gross. A
+  refund is always paid in full, even when deductions have zeroed out the salary, and it
+  never affects a contribution basis.
+
+### Worked example — six days with contributions
+
+Five ordinary days plus one regular holiday worked, all three statutory contributions on:
+
+| Line | Basis | Amount |
+|---|---|---|
+| Basic pay | 5 days at 100% | ₱4,000.00 |
+| Holiday pay | 1 regular holiday worked at 200% | ₱1,600.00 |
+| **Gross** | | **₱5,600.00** |
+| SSS | last month's total gross bracket | −₱1,050.00 |
+| PhilHealth | 2.5% of ₱800 × 26 | −₱520.00 |
+| Pag-IBIG | bracket amount | −₱200.00 |
+| **Total deductions** | | **−₱1,770.00** |
+| **Net pay** | | **₱3,830.00** |
+
+PhilHealth and Pag-IBIG are computed against a monthly basis of **daily rate × 26**. SSS
+is computed against **last month's actual total gross** — every payroll that started in
+that month, added together — because pay periods here are short, and any single run
+would place the employee in a far lower bracket than they belong in. New hires with no
+history fall back to daily rate × 26.
+
+Note that the basis is monthly but the contribution is charged **per payroll run**. There
+is no automatic once-a-month guard, so leaving the switches on across several runs in one
+month will withhold several times.
+
+### Worked example — the zero floor and a reimbursement
+
+One day worked, a ₱5,000 deduction, and a ₱250 reimbursement:
+
+| Line | Amount |
+|---|---|
+| Gross | ₱800.00 |
+| Deductions | −₱5,000.00 |
+| Subtotal — floored at zero, not −₱4,200 | ₱0.00 |
+| Reimbursement — added after the floor | +₱250.00 |
+| **Net pay** | **₱250.00** |
+
+### Worked example — cash advance capped at available pay
+
+One installment is collected per payroll run, but it is **capped at available pay** — it
+can never collect more than the employee has left, and never pushes net pay below zero.
+Advances can also be paused or set to skip the next run. Deleting a payroll refunds any
+installments it collected.
+
+| Scenario | Gross | Collected | Net | Advance balance |
+|---|---|---|---|---|
+| 3 days worked, ₱1,200 installment | ₱3,200.00 | −₱1,200.00 | ₱2,000.00 | ₱5,000 → ₱3,800 |
+| 1 day worked, ₱1,200 installment *(capped)* | ₱800.00 | −₱800.00 | ₱0.00 | ₱5,000 → ₱4,200 |
+
+---
+
+## 10. Reports
 
 ### Attendance Report
 
@@ -339,7 +557,7 @@ Go to **Reports > Attendance**. Select a company and date range to generate a su
 
 ---
 
-## 10. Tips and Common Workflows
+## 11. Tips and Common Workflows
 
 ### Standard End-of-Period Payroll Workflow
 
