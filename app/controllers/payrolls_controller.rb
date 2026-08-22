@@ -44,15 +44,28 @@ class PayrollsController < ApplicationController
     slices           = TimeSlice.where(daily_time_record_id: dtr_ids)
     holiday_slices   = slices.where(holiday: true)
     rd_slices        = slices.where(rest_day: true, holiday: false)
-    ot_slices        = slices.where(overtime: true, holiday: false, rest_day: false)
     reg_slices       = slices.where(overtime: false, holiday: false, rest_day: false, night_diff: false)
     nd_slices        = slices.where(night_diff: true)
+
+    # ALL overtime, so the tile agrees with DailyTimeRecord#overtime_minutes.
+    # Scoped to ordinary days it reported "0h 00m" to an employee who had just
+    # worked two hours of overtime on a rest day: those minutes are real overtime,
+    # they were simply priced inside the rest-day bucket. Overtime is an overlay on
+    # the day type here, not a bucket beside it — the same way Night Diff already
+    # counts minutes that also appear under Holiday/RD.
+    ot_slices        = slices.where(overtime: true)
 
     @slice_holiday_mins  = holiday_slices.sum(:minutes)
     @slice_rd_mins       = rd_slices.sum(:minutes)
     @slice_ot_mins       = ot_slices.sum(:minutes)
     @slice_reg_mins      = reg_slices.sum(:minutes)
     @slice_nd_mins       = nd_slices.sum(:minutes)
+
+    # The share of that overtime worked on a rest day or holiday. Its premium is
+    # paid inside the Holiday/RD figure, not under Overtime Pay, so the payslip
+    # says so rather than appearing to contradict an "Overtime Pay ₱0.00" line.
+    @slice_ot_premium_mins = @slice_ot_mins -
+                             slices.where(overtime: true, holiday: false, rest_day: false).sum(:minutes)
 
     @slice_holiday_days  = equivalent_days(holiday_slices)
     @slice_rd_days       = equivalent_days(rd_slices)

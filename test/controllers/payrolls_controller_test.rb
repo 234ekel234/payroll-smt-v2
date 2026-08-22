@@ -241,4 +241,112 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
   def assigns_slice_reg_days
     @controller.instance_variable_get(:@slice_reg_days)
   end
+
+  # --- Late, undertime and overtime must agree with what was computed ---
+  # The tiles are what the employee reads. If they disagree with the DTR columns
+  # or with the "Late / UT" deduction, the payslip cannot be reconciled.
+
+  def ivar(name) = @controller.instance_variable_get(name)
+
+  def payroll_for_day(person_id:, date:, clock_in:, clock_out:, work_days: Date::DAYNAMES)
+    employee = Employee.create!(
+      name: person_id, person_id: person_id, basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00",
+      work_days: work_days, active: true,
+      apply_sss: false, apply_phic: false, apply_hdmf: false
+    )
+    DailyTimeRecord.create!(
+      employee: employee, date: date,
+      clock_in:  Time.zone.parse("#{date} #{clock_in}"),
+      clock_out: Time.zone.parse("#{date} #{clock_out}")
+    )
+    PayrollGenerator.new(start_date: date, end_date: date, employees: [ employee ]).generate!
+    Payroll.find_by(employee: employee, start_date: date)
+  end
+
+  test "the late and undertime tiles match the Late / UT deduction exactly" do
+    # 20 min late + 20 min early out on an 8-hour day at 800.00 => 40 min at 1.6667
+    payroll = payroll_for_day(person_id: "TLU-1", date: Date.new(2026, 4, 6),
+                              clock_in: "08:20", clock_out: "16:40")
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    assert_equal 20, ivar(:@late_mins)
+    assert_equal 20, ivar(:@ut_mins)
+    assert_equal 0,  ivar(:@forgiven_mins)
+    assert_in_delta 66.67, payroll.late_ut_amount, 0.01
+    # What the tile shows must be what the deduction charges.
+    assert_in_delta payroll.late_ut_amount,
+                    (ivar(:@late_mins) + ivar(:@ut_mins) - ivar(:@forgiven_mins)) * 800.0 / 8 / 60, 0.01
+  end
+
+  test "lateness inside the grace is shown in full but charged nothing" do
+    payroll = payroll_for_day(person_id: "TLU-2", date: Date.new(2026, 4, 6),
+                              clock_in: "08:03", clock_out: "17:00")
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    assert_equal 3, ivar(:@late_mins),     "the true lateness is reported, not hidden"
+    assert_equal 3, ivar(:@forgiven_mins), "and marked as forgiven"
+    assert_equal 0.0, payroll.late_ut_amount
+    assert_equal 800.0, payroll.gross_pay.to_f, "paid the whole day"
+  end
+
+  test "late and undertime are not counted on a rest day" do
+    payroll = payroll_for_day(person_id: "TLU-3", date: Date.new(2026, 4, 5), # a Sunday
+                              clock_in: "09:00", clock_out: "16:00",
+                              work_days: Date::DAYNAMES[1..6])
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    assert_equal 0, ivar(:@late_mins)
+    assert_equal 0, ivar(:@ut_mins)
+    assert_equal 0.0, payroll.late_ut_amount
+  end
+
+  test "the overtime tile reports ordinary-day overtime" do
+    payroll = payroll_for_day(person_id: "TOT-1", date: Date.new(2026, 4, 6),
+                              clock_in: "08:00", clock_out: "19:00")
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    assert_equal 120, ivar(:@slice_ot_mins)
+    assert_equal 0,   ivar(:@slice_ot_premium_mins)
+    assert_operator payroll.overtime_pay.to_f, :>, 0
+  end
+
+  test "overtime on a rest day is still reported as overtime" do
+    # It used to show 0h 00m: the tile excluded premium days, so an employee who
+    # had just worked two hours of overtime was told they worked none.
+    payroll = payroll_for_day(person_id: "TOT-2", date: Date.new(2026, 4, 5), # a Sunday
+                              clock_in: "08:00", clock_out: "19:00",
+                              work_days: Date::DAYNAMES[1..6])
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    assert_equal 120, ivar(:@slice_ot_mins), "two hours of rest-day overtime"
+    assert_equal 120, ivar(:@slice_ot_premium_mins), "all of it at premium rates"
+    # The premium is paid inside the rest-day bucket, which is why the tile says so.
+    assert_equal 0.0, payroll.overtime_pay.to_f
+    assert_operator payroll.rest_day_pay.to_f, :>, 0
+  end
+
+  test "the overtime tile always agrees with the time record" do
+    [ [ "TOT-A", Date.new(2026, 4, 6), Date::DAYNAMES ],        # ordinary day
+      [ "TOT-B", Date.new(2026, 4, 5), Date::DAYNAMES[1..6] ] # rest day
+    ].each do |person_id, date, work_days|
+      payroll = payroll_for_day(person_id: person_id, date: date,
+                                clock_in: "08:00", clock_out: "19:00", work_days: work_days)
+      get payroll_url(payroll)
+
+      assert_equal payroll.daily_time_records.sum(:overtime_minutes), ivar(:@slice_ot_mins),
+                   "#{person_id}: the tile and the time record disagree on overtime"
+    end
+  end
 end

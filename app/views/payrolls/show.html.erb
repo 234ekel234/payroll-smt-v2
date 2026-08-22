@@ -75,6 +75,11 @@
           <% if (label = equivalent_days_label(@slice_ot_days)) %>
             <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
           <% end %>
+          <% if @slice_ot_premium_mins.to_i.positive? %>
+            <small class="text-muted d-block" style="font-size: 0.6rem;" title="Overtime worked on a rest day or holiday. Its premium is paid within the Holiday/RD figure at that day's rate, not under Overtime Pay.">
+              incl. <%= @slice_ot_premium_mins / 60 %>h <%= @slice_ot_premium_mins % 60 %>m at premium rates
+            </small>
+          <% end %>
         </div>
         <div class="col border-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Night Diff</small>
