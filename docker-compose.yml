@@ -13,7 +13,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   web:
-    image: 234ekel234/payroll_system:v6.0.0
+    image: 234ekel234/payroll_system:v6.1.0
     restart: unless-stopped
     ports:
       - "3000:3000"
