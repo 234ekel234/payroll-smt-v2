@@ -151,4 +151,82 @@ class PayrollGeneratorTest < ActiveSupport::TestCase
     assert_equal 0.0, payroll.basic_pay.to_f
     assert_equal 0.0, payroll.gross_pay.to_f
   end
+
+  # --- The hourly rate is the daily rate over the day's SCHEDULED paid hours ---
+  # A hardcoded /8 paid a longer-rostered day more than one daily rate for one
+  # day's work, with no overtime recorded and nothing on the payslip to show it.
+
+  def long_shift_employee(person_id: "TPG-LONG")
+    Employee.create!(
+      name: "Long Shift", person_id: person_id, basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: "06:00:00", shift_end: "18:00:00",     # 12h span
+      break_start: "12:00:00", break_end: "13:00:00",     # less 1h unpaid = 11 paid hours
+      work_days: Date::DAYNAMES
+    )
+  end
+
+  def full_day_for(employee, date, from:, to:)
+    DailyTimeRecord.create!(
+      employee: employee, date: date,
+      clock_in:  Time.zone.local(date.year, date.month, date.day, from, 0),
+      clock_out: Time.zone.local(date.year, date.month, date.day, to, 0)
+    )
+  end
+
+  test "a full scheduled day pays exactly one daily rate, whatever its length" do
+    employee = long_shift_employee
+    full_day_for(employee, @start_date, from: 6, to: 18)
+
+    PayrollGenerator.new(start_date: @start_date, end_date: @end_date, employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: @start_date)
+
+    # 660 paid minutes at 800/11 = 72.7273/hr. At the old /8 this was ₱1,100.
+    assert_equal 800.0, payroll.gross_pay.to_f
+  end
+
+  test "an eight-hour day is unchanged by the dynamic divisor" do
+    @employee.update!(allowance_per_day: 0.0)
+    worked_day(@start_date)
+
+    _generator, payroll = generate
+
+    assert_equal 800.0, payroll.gross_pay.to_f
+  end
+
+  test "each day in a period is priced on its own schedule" do
+    employee = long_shift_employee
+    full_day_for(employee, @start_date, from: 6, to: 18) # 11 paid hours
+    # A second day snapshotting a shorter schedule — a period may straddle a change.
+    DailyTimeRecord.create!(
+      employee: employee, date: @start_date + 1,
+      clock_in:  Time.zone.local(@start_date.year, @start_date.month, @start_date.day + 1, 8, 0),
+      clock_out: Time.zone.local(@start_date.year, @start_date.month, @start_date.day + 1, 17, 0),
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00",
+      shift_work_days: Date::DAYNAMES
+    )
+
+    PayrollGenerator.new(start_date: @start_date, end_date: @end_date, employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: @start_date)
+
+    assert_equal 1600.0, payroll.gross_pay.to_f, "two full days, each worth one daily rate"
+  end
+
+  test "tardiness on a long day is valued at that day's rate and stays net-neutral" do
+    employee = long_shift_employee
+    # 45 min late, 30 min early out — 75 paid minutes lost from an 11-hour day.
+    DailyTimeRecord.create!(
+      employee: employee, date: @start_date,
+      clock_in:  Time.zone.local(@start_date.year, @start_date.month, @start_date.day, 6, 45),
+      clock_out: Time.zone.local(@start_date.year, @start_date.month, @start_date.day, 17, 30)
+    )
+
+    PayrollGenerator.new(start_date: @start_date, end_date: @end_date, employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: @start_date)
+
+    # Gross is restored to the whole scheduled day...
+    assert_equal 800.0, payroll.gross_pay.to_f
+    # ...and the deduction is 75 min at 800/11/60, not at the old 800/8/60 (₱125).
+    assert_in_delta 90.91, payroll.late_ut_amount, 0.01
+  end
 end

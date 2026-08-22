@@ -34,7 +34,7 @@
             </div>
             <div class="col-6">
               <small class="text-muted d-block">Hourly Rate</small>
-              <span class="fw-bold text-success">₱<%= number_with_precision(@daily_time_record.employee.basic_rate / 8.0, precision: 2) %></span>
+              <span class="fw-bold text-success">₱<%= number_with_precision(@daily_time_record.hourly_rate(@daily_time_record.employee.basic_rate), precision: 2) %></span>
             </div>
           </div>
           <hr>

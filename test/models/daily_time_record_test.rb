@@ -261,4 +261,79 @@ class DailyTimeRecordTest < ActiveSupport::TestCase
     assert_not record.save
     assert_includes record.errors[:date], "can't be blank"
   end
+
+  # --- The day's pay basis (divisor for the hourly rate) ---
+  # basic_rate buys one full SCHEDULED day, so the divisor is the paid length of
+  # that day's schedule. Read from the snapshot, never the employee live.
+
+  def record_with_schedule(**schedule)
+    record = record_for
+    record.assign_attributes({ shift_work_days: Date::DAYNAMES }.merge(schedule))
+    record
+  end
+
+  test "paid minutes are the shift span less the unpaid break" do
+    record = record_with_schedule(
+      shift_start: "06:00:00", shift_end: "18:00:00",
+      break_start: "12:00:00", break_end: "13:00:00"
+    )
+
+    assert_equal 660, record.scheduled_paid_minutes, "12h span less a 1h break"
+    assert_in_delta 72.73, record.hourly_rate(800), 0.01
+  end
+
+  test "a shift with no break is paid across its whole span" do
+    record = record_with_schedule(shift_start: "08:00:00", shift_end: "16:00:00")
+
+    assert_equal 480, record.scheduled_paid_minutes
+    assert_equal 100.0, record.hourly_rate(800)
+  end
+
+  test "an overnight shift spans midnight rather than measuring backwards" do
+    record = record_with_schedule(
+      shift_start: "22:00:00", shift_end: "06:00:00",
+      break_start: "02:00:00", break_end: "03:00:00"
+    )
+
+    assert_equal 420, record.scheduled_paid_minutes, "8h across midnight less a 1h break"
+  end
+
+  test "a break outside the shift does not reduce paid time" do
+    record = record_with_schedule(
+      shift_start: "08:00:00", shift_end: "12:00:00",
+      break_start: "14:00:00", break_end: "15:00:00"
+    )
+
+    assert_equal 240, record.scheduled_paid_minutes, "only a break INSIDE the shift is unpaid"
+  end
+
+  test "a record with no usable schedule falls back to a standard eight-hour day" do
+    record = record_for # no snapshot, and the employee has no shift either
+
+    assert_nil record.scheduled_paid_minutes
+    assert_equal DailyTimeRecord::DEFAULT_PAID_MINUTES, record.paid_minutes_basis
+    assert_equal 100.0, record.hourly_rate(800), "never divides the rate by zero"
+  end
+
+  test "a break longer than the shift cannot produce a zero or negative basis" do
+    record = record_with_schedule(
+      shift_start: "08:00:00", shift_end: "09:00:00",
+      break_start: "08:00:00", break_end: "09:00:00"
+    )
+
+    assert_nil record.scheduled_paid_minutes
+    assert_equal DailyTimeRecord::DEFAULT_PAID_MINUTES, record.paid_minutes_basis
+  end
+
+  test "the basis comes from the snapshot, so a shift change never re-prices the day" do
+    give_employee_a_shift # 08:00-17:00, no break => 540 paid minutes
+    dtr = record_for
+    dtr.save!
+    assert_equal 540, dtr.scheduled_paid_minutes
+
+    @employee.update!(shift_start: "06:00:00", shift_end: "18:00:00")
+    dtr.reload
+
+    assert_equal 540, dtr.scheduled_paid_minutes, "the day keeps the schedule it was worked under"
+  end
 end

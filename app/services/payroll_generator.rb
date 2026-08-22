@@ -36,7 +36,7 @@ class PayrollGenerator
 
   def process_employee(employee)
     # 1. Calculation Setup
-    hourly_rate = employee.basic_rate.to_f / 8.0
+    daily_rate = employee.basic_rate.to_f
     all_period_dtrs = employee.daily_time_records.where(date: @start_date..@end_date)
 
     # A record missing either punch is not processed: it has no slices to pay, it is
@@ -46,10 +46,21 @@ class PayrollGenerator
     # the minute columns from complete records only also protects against rows
     # written before the reset fix, which can still hold stale counters.
     @skipped_incomplete_count += all_period_dtrs.incomplete.count
-    period_dtrs = all_period_dtrs.complete
+    # Loaded once: the per-day pay basis below needs the records themselves, not
+    # just their ids, and a period is a handful of rows.
+    period_dtrs = all_period_dtrs.complete.to_a
 
-    dtr_ids   = period_dtrs.pluck(:id)
-    dtr_dates = period_dtrs.pluck(:date).to_set
+    dtr_ids   = period_dtrs.map(&:id)
+    dtr_dates = period_dtrs.map(&:date).to_set
+
+    # The hourly rate is per DAY, not per employee. basic_rate buys one full
+    # scheduled day, so a day rostered for 11 paid hours prices its hours at
+    # basic_rate/11 while an 8-hour day in the same period prices them at
+    # basic_rate/8. Each record supplies its own basis from its shift snapshot, so
+    # a schedule change never re-prices days already worked (and a period that
+    # straddles such a change pays each day on the schedule it was worked under).
+    hourly_rate_by_dtr = period_dtrs.to_h { |dtr| [ dtr.id, dtr.hourly_rate(daily_rate) ] }
+    default_hourly_rate = daily_rate / (DailyTimeRecord::DEFAULT_PAID_MINUTES / 60.0)
 
     # Extend lookback 14 days before the period so the "day before" check for absent
     # holiday pay can qualify a preceding work day that falls outside the period.
@@ -69,6 +80,8 @@ class PayrollGenerator
       next if duration_mins <= 0
 
       multiplier = (slice.multiplier_percent.to_f > 0 ? slice.multiplier_percent.to_f : 100.0) / 100.0
+      # Priced at ITS OWN day's rate — the slice's day decides the divisor.
+      hourly_rate = hourly_rate_by_dtr.fetch(slice.daily_time_record_id, default_hourly_rate)
       slice_money = (duration_mins / 60.0) * hourly_rate * multiplier
 
       # Determine category
@@ -107,12 +120,25 @@ class PayrollGenerator
     # always restores at the plain hourly rate.
     # Minutes forgiven by the late grace are restored but NOT deducted — that is what
     # makes the grace actually forgive. Everything else nets out as before.
-    lost_minutes     = period_dtrs.sum(:late_minutes).to_i + period_dtrs.sum(:undertime_minutes).to_i
-    forgiven_minutes = period_dtrs.sum(:late_forgiven_minutes).to_i
-    deducted_minutes = lost_minutes - forgiven_minutes
+    # Valued day by day rather than as one summed minute count: each day's minute
+    # is worth that day's rate, and a period can mix schedules. Summing minutes
+    # first and pricing them once would value a short day's lateness at a long
+    # day's rate (or the reverse), and the add-back would no longer cancel the
+    # deduction exactly.
+    restored_value = 0.0
+    late_ut_value  = 0.0
 
-    totals[:basic_pay] += (lost_minutes * hourly_rate / 60.0).round(2)
-    late_ut_value = (deducted_minutes * hourly_rate / 60.0).round(2)
+    period_dtrs.each do |dtr|
+      rate     = hourly_rate_by_dtr.fetch(dtr.id, default_hourly_rate) / 60.0
+      lost     = dtr.late_minutes.to_i + dtr.undertime_minutes.to_i
+      forgiven = dtr.late_forgiven_minutes.to_i
+
+      restored_value += lost * rate
+      late_ut_value  += (lost - forgiven) * rate
+    end
+
+    totals[:basic_pay] += restored_value.round(2)
+    late_ut_value = late_ut_value.round(2)
 
     # 3. Regular holiday pay for absent-but-eligible employees
     absent_pay = absent_holiday_pay(employee, dtr_dates, qualifying_dates)

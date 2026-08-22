@@ -52,15 +52,23 @@ class PayrollCalculator
             .to_f
   end
 
-  # Keep this to show the "Gross Pay" on the current January draft
+  # Keep this to show the "Gross Pay" on the current January draft.
+  # Each day is valued at its own hourly rate (daily rate over that day's
+  # scheduled paid hours), matching how PayrollGenerator actually prices slices —
+  # a fixed /8 overstated every day rostered longer than eight paid hours.
   def self.calculate_period_gross_from_minutes(employee, date)
-    total_minutes = employee.daily_time_records
-                            .where(date: date.beginning_of_month..date.end_of_month)
-                            .joins(:time_slices)
-                            .sum("time_slices.minutes").to_f
+    daily_rate = employee.basic_rate.to_f
 
-    hourly_rate = (employee.basic_rate.to_f / 8.0)
-    (total_minutes / 60.0) * hourly_rate
+    records = employee.daily_time_records
+                      .where(date: date.beginning_of_month..date.end_of_month)
+                      .to_a
+    minutes_by_dtr = TimeSlice.where(daily_time_record_id: records.map(&:id))
+                              .group(:daily_time_record_id)
+                              .sum(:minutes)
+
+    records.sum do |dtr|
+      (minutes_by_dtr[dtr.id].to_f / 60.0) * dtr.hourly_rate(daily_rate)
+    end
   end
 
   # (Keep your existing calculate_sss_contribution, ph, and pi methods below...)

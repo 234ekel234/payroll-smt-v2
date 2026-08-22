@@ -70,6 +70,43 @@ class DailyTimeRecord < ApplicationRecord
   # a blank — would make every day a rest day.
   def scheduled_work_days = shift_work_days.presence || employee&.work_days || []
 
+  # --- THE DAY'S PAY BASIS ---
+  # `basic_rate` buys one full SCHEDULED day, so the hourly rate is the daily rate
+  # divided by the paid length of that day's schedule — not a fixed eight hours.
+  # An employee rostered 06:00-18:00 with an unpaid hour works 11 paid hours; at a
+  # hardcoded /8 a full ordinary day paid 137.5% of their daily rate, with no
+  # overtime recorded, and the payslip looked internally consistent the whole time.
+  #
+  # Like every other schedule value this comes from the record's own SNAPSHOT, so
+  # editing a Shift template never re-prices a day already worked.
+
+  # A standard day, used when a record carries no usable schedule at all.
+  DEFAULT_PAID_MINUTES = 8 * 60
+
+  # Paid length of this day's schedule in minutes: the shift span less the part of
+  # the unpaid break that falls inside it. nil when there is no usable schedule.
+  def scheduled_paid_minutes
+    shift_in  = pin_to_clock(scheduled_shift_start)
+    shift_out = pin_to_clock(scheduled_shift_end)
+    return nil unless shift_in && shift_out
+
+    shift_out += 1.day if shift_out <= shift_in # overnight shift
+
+    paid = (((shift_out - shift_in) / 60).to_i - scheduled_break_minutes(shift_in, shift_out))
+    paid.positive? ? paid : nil
+  end
+
+  # The divisor actually used for pay, with the standard day as a safety net so a
+  # missing or nonsensical schedule can never divide the rate by zero.
+  def paid_minutes_basis
+    scheduled_paid_minutes || DEFAULT_PAID_MINUTES
+  end
+
+  # This day's hourly rate: the daily rate spread over its scheduled paid hours.
+  def hourly_rate(daily_rate)
+    daily_rate.to_f / (paid_minutes_basis / 60.0)
+  end
+
   def total_work_minutes
     time_slices.map(&:minutes).sum
   end
@@ -81,6 +118,32 @@ class DailyTimeRecord < ApplicationRecord
   end
 
   private
+
+  # Schedule columns are `time` values, so only the clock face is meaningful. Pin
+  # them all to one arbitrary UTC date: we measure a span, and a shared base date
+  # keeps the subtraction free of any zone or DST influence.
+  def pin_to_clock(t)
+    return nil unless t
+    Time.utc(2000, 1, 1, t.hour, t.min, t.sec)
+  end
+
+  # Only the part of the break that falls INSIDE the shift is unpaid working time.
+  # Mirrors TimeSlicerService's break normalization so the divisor and the slices
+  # agree on which minutes the break actually removes.
+  def scheduled_break_minutes(shift_in, shift_out)
+    break_in  = pin_to_clock(scheduled_break_start)
+    break_out = pin_to_clock(scheduled_break_end)
+    return 0 unless break_in && break_out
+
+    break_in  += 1.day if break_in < shift_in
+    break_out += 1.day if break_out <= break_in
+
+    overlap_start = [ break_in,  shift_in  ].max
+    overlap_end   = [ break_out, shift_out ].min
+    return 0 if overlap_end <= overlap_start
+
+    ((overlap_end - overlap_start) / 60).to_i
+  end
 
   # Copy the employee's effective schedule onto the record at creation. Only fills
   # blanks, so an explicitly-supplied snapshot (a correction, a backdated import)
