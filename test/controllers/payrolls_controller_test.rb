@@ -161,4 +161,84 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to payrolls_url
   end
+
+  # --- Payslip breakdown: hours AND equivalent days ---
+  # A "day" is the record's own scheduled paid hours, so a full shift reads as
+  # 1 day whether the roster is 8 hours or 11 — the same basis payroll priced it
+  # at. Converting against a flat 8 would report an 11-hour roster's ordinary day
+  # as 1.38 days.
+
+  def payroll_for_roster(person_id:, shift_start:, shift_end:, punches:)
+    employee = Employee.create!(
+      name: person_id, person_id: person_id, basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: shift_start, shift_end: shift_end,
+      break_start: "12:00:00", break_end: "13:00:00",
+      work_days: Date::DAYNAMES, active: true,
+      apply_sss: false, apply_phic: false, apply_hdmf: false
+    )
+    punches.each do |date, clock_in, clock_out|
+      DailyTimeRecord.create!(
+        employee: employee, date: date,
+        clock_in:  Time.zone.parse("#{date} #{clock_in}"),
+        clock_out: Time.zone.parse("#{date} #{clock_out}")
+      )
+    end
+    from, to = punches.map(&:first).minmax
+    PayrollGenerator.new(start_date: from, end_date: to, employees: [ employee ]).generate!
+    Payroll.find_by(employee: employee, start_date: from)
+  end
+
+  test "the breakdown reports a full ordinary day as one day on an 8-hour roster" do
+    payroll = payroll_for_roster(
+      person_id: "TBD-8", shift_start: "08:00:00", shift_end: "17:00:00",
+      punches: [ [ Date.new(2026, 4, 6), "08:00", "17:00" ] ]
+    )
+
+    get payroll_url(payroll)
+    assert_response :success
+    assert_equal 1.0, assigns_slice_reg_days
+    assert_match "1 day", response.body
+  end
+
+  test "a full ordinary day on an 11-hour roster is also one day, not 1.38" do
+    payroll = payroll_for_roster(
+      person_id: "TBD-11", shift_start: "06:00:00", shift_end: "18:00:00",
+      punches: [ [ Date.new(2026, 4, 6), "06:00", "18:00" ] ]
+    )
+
+    get payroll_url(payroll)
+    assert_response :success
+    assert_equal 1.0, assigns_slice_reg_days, "660 paid minutes is one full day on an 11-hour roster"
+  end
+
+  test "partial days and overtime are reported as fractional days" do
+    payroll = payroll_for_roster(
+      person_id: "TBD-OT", shift_start: "08:00:00", shift_end: "17:00:00",
+      punches: [ [ Date.new(2026, 4, 6), "08:00", "19:00" ] ] # full day + 2h OT
+    )
+
+    get payroll_url(payroll)
+    assert_response :success
+    assert_equal 1.0,  assigns_slice_reg_days
+    assert_equal 0.25, @controller.instance_variable_get(:@slice_ot_days), "2 hours of an 8-hour day"
+  end
+
+  test "worked and forfeited days reconcile to the whole scheduled day" do
+    payroll = payroll_for_roster(
+      person_id: "TBD-HALF", shift_start: "08:00:00", shift_end: "17:00:00",
+      punches: [ [ Date.new(2026, 4, 6), "08:00", "12:00" ] ] # half a day
+    )
+
+    get payroll_url(payroll)
+    assert_response :success
+    worked = assigns_slice_reg_days
+    tardy  = @controller.instance_variable_get(:@tardy_days)
+    assert_equal 0.5, worked
+    assert_equal 0.5, tardy
+    assert_equal 1.0, worked + tardy, "worked + forfeited must account for the whole day"
+  end
+
+  def assigns_slice_reg_days
+    @controller.instance_variable_get(:@slice_reg_days)
+  end
 end

@@ -33,19 +33,45 @@ class PayrollsController < ApplicationController
   def show
     @payroll = Payroll.includes(payroll_deductions: :deduction).find(params[:id])
 
-    dtr_ids          = @payroll.daily_time_records.pluck(:id)
+    records          = @payroll.daily_time_records.to_a
+    dtr_ids          = records.map(&:id)
+
+    # A "day" is that record's OWN scheduled paid hours — the same basis payroll
+    # priced it at — not a flat eight. Held per record so a period spanning two
+    # schedules converts each day against the one it was actually worked under.
+    @day_basis = records.to_h { |d| [ d.id, d.paid_minutes_basis ] }
+
     slices           = TimeSlice.where(daily_time_record_id: dtr_ids)
-    @slice_holiday_mins  = slices.where(holiday: true).sum(:minutes)
-    @slice_rd_mins       = slices.where(rest_day: true, holiday: false).sum(:minutes)
-    @slice_ot_mins       = slices.where(overtime: true, holiday: false, rest_day: false).sum(:minutes)
-    @slice_reg_mins      = slices.where(overtime: false, holiday: false, rest_day: false, night_diff: false).sum(:minutes)
-    @slice_nd_mins       = slices.where(night_diff: true).sum(:minutes)
+    holiday_slices   = slices.where(holiday: true)
+    rd_slices        = slices.where(rest_day: true, holiday: false)
+    ot_slices        = slices.where(overtime: true, holiday: false, rest_day: false)
+    reg_slices       = slices.where(overtime: false, holiday: false, rest_day: false, night_diff: false)
+    nd_slices        = slices.where(night_diff: true)
+
+    @slice_holiday_mins  = holiday_slices.sum(:minutes)
+    @slice_rd_mins       = rd_slices.sum(:minutes)
+    @slice_ot_mins       = ot_slices.sum(:minutes)
+    @slice_reg_mins      = reg_slices.sum(:minutes)
+    @slice_nd_mins       = nd_slices.sum(:minutes)
+
+    @slice_holiday_days  = equivalent_days(holiday_slices)
+    @slice_rd_days       = equivalent_days(rd_slices)
+    @slice_ot_days       = equivalent_days(ot_slices)
+    @slice_reg_days      = equivalent_days(reg_slices)
+    @slice_nd_days       = equivalent_days(nd_slices)
+
     @total_clocked_mins  = @payroll.daily_time_records.sum { |d|
       d.clock_out && d.clock_in ? ((d.clock_out - d.clock_in) / 60).to_i : 0
     }
     @late_mins           = DailyTimeRecord.where(id: dtr_ids).sum(:late_minutes)
     @ut_mins             = DailyTimeRecord.where(id: dtr_ids).sum(:undertime_minutes)
     @forgiven_mins       = DailyTimeRecord.where(id: dtr_ids).sum(:late_forgiven_minutes)
+    # Tardiness comes off the minute columns, not the slices, so it converts
+    # straight from each record rather than through equivalent_days.
+    @tardy_days          = records.sum { |d|
+      basis = d.paid_minutes_basis
+      basis.positive? ? (d.late_minutes.to_i + d.undertime_minutes.to_i) / basis.to_f : 0.0
+    }.round(2)
 
     respond_to do |format|
       format.html
@@ -189,6 +215,17 @@ class PayrollsController < ApplicationController
   end
 
   private
+
+  # Converts a set of time slices into equivalent DAYS, each against its own
+  # record's scheduled paid minutes. Grouped by record rather than summed first,
+  # because the divisor is per day: 660 regular minutes is one full day for an
+  # 11-hour roster and 1.38 days for an 8-hour one.
+  def equivalent_days(scope)
+    scope.group(:daily_time_record_id).sum(:minutes).sum { |dtr_id, minutes|
+      basis = @day_basis[dtr_id].to_i
+      basis.positive? ? minutes / basis.to_f : 0.0
+    }.round(2)
+  end
 
   def set_payroll
     @payroll = Payroll.includes(payroll_deductions: :deduction).find_by(id: params[:id])

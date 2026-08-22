@@ -45,30 +45,51 @@
 
 
       <div class="row bg-light rounded p-3 mb-4 g-2 border mx-0 align-items-center text-center">
+        <%# Each tile shows the time worked and what it comes to in DAYS. A day is
+            that record's own scheduled paid hours, so a full shift always reads as
+            1 day whether the roster is 8 hours or 11. %>
         <div class="col-md-3 text-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Gross Presence</small>
           <h5 class="mb-0 fw-bold"><%= @total_clocked_mins / 60 %>h <%= @total_clocked_mins % 60 %>m</h5>
+          <small class="text-muted d-block" style="font-size: 0.65rem;" title="Calendar days with a complete time record — this is what drives the daily allowance">
+            <%= pluralize(@payroll.days_worked.to_i, "day") %> worked
+          </small>
         </div>
         <div class="col border-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Regular</small>
           <h5 class="mb-0 fw-bold"><%= @slice_reg_mins / 60 %>h <%= @slice_reg_mins % 60 %>m</h5>
+          <% if (label = equivalent_days_label(@slice_reg_days)) %>
+            <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
+          <% end %>
         </div>
         <div class="col border-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Holiday/RD</small>
           <h5 class="mb-0 fw-bold"><%= (@slice_holiday_mins + @slice_rd_mins) / 60 %>h <%= (@slice_holiday_mins + @slice_rd_mins) % 60 %>m</h5>
+          <% if (label = equivalent_days_label(@slice_holiday_days + @slice_rd_days)) %>
+            <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
+          <% end %>
         </div>
         <div class="col border-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Overtime</small>
           <h5 class="mb-0 fw-bold"><%= @slice_ot_mins / 60 %>h <%= @slice_ot_mins % 60 %>m</h5>
+          <% if (label = equivalent_days_label(@slice_ot_days)) %>
+            <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
+          <% end %>
         </div>
         <div class="col border-start">
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Night Diff</small>
           <h5 class="mb-0 fw-bold"><%= @slice_nd_mins / 60 %>h <%= @slice_nd_mins % 60 %>m</h5>
+          <% if (label = equivalent_days_label(@slice_nd_days)) %>
+            <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
+          <% end %>
         </div>
         <div class="col border-start">
           <% tardy_mins = @late_mins.to_i + @ut_mins.to_i %>
           <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.6rem;">Late / UT</small>
           <h5 class="mb-0 fw-bold <%= tardy_mins.positive? ? "text-warning" : "" %>"><%= tardy_mins / 60 %>h <%= tardy_mins % 60 %>m</h5>
+          <% if (label = equivalent_days_label(@tardy_days)) %>
+            <small class="text-muted d-block" style="font-size: 0.65rem;" title="Equivalent full days at this employee's scheduled hours"><%= label %></small>
+          <% end %>
           <% if tardy_mins.positive? %>
             <small class="text-muted d-block" style="font-size: 0.6rem;" title="Added into Basic Pay; the unforgiven part is deducted as the Late / UT line below">
               <%= "late #{@late_mins}m" if @late_mins.to_i.positive? %><%= " · " if @late_mins.to_i.positive? && @ut_mins.to_i.positive? %><%= "UT #{@ut_mins}m" if @ut_mins.to_i.positive? %>

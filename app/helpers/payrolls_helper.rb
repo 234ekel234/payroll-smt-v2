@@ -19,6 +19,18 @@ module PayrollsHelper
       Company.find_by(name: company_name)&.brand_color_or_default || Company::DEFAULT_BRAND_COLOR
   end
 
+  # Labels an equivalent-day count for the payslip breakdown: "1 day",
+  # "0.75 days", "2.5 days". Trailing zeros are dropped so a whole day reads as a
+  # whole number. Returns nil for zero so the caller can skip the line entirely
+  # rather than printing "0 days" under every empty category.
+  def equivalent_days_label(days)
+    days = days.to_f.round(2)
+    return nil if days.zero?
+
+    figure = (days == days.to_i) ? days.to_i : days
+    "#{figure} #{'day'.pluralize(days == 1 ? 1 : 2)}"
+  end
+
   private
 
   # Propshaft-safe existence check (the app uses Propshaft, not Sprockets).
