@@ -3,8 +3,8 @@ class PayrollsController < ApplicationController
   # deliberately excluded — that's a transient selection, not a filter.
   REMEMBERED_FILTERS = %w[start_date end_date companies payment_method].freeze
 
-  before_action :require_staff, only: %i[new create edit update destroy generate]
-  before_action :set_payroll, only: %i[show edit update destroy]
+  before_action :require_staff, only: %i[new create edit update destroy generate regenerate]
+  before_action :set_payroll, only: %i[show edit update destroy regenerate]
   before_action :restore_saved_filters, only: :index
   before_action :set_date_filters, only: %i[index bulk_print download_summary]
 
@@ -224,6 +224,45 @@ class PayrollsController < ApplicationController
     else
       render :edit, status: :unprocessable_entity
     end
+  end
+
+  # Re-runs generation for this one employee and period. The batch form does the
+  # same thing for a whole company, which is a blunt instrument when you have just
+  # corrected one day — and applying a manual override requires a re-generation,
+  # so there needs to be a direct path to it.
+  #
+  # Generation REPLACES the record rather than updating it, so the id changes and
+  # this redirects to the new payroll.
+  def regenerate
+    # Only drafts are replaced (PayrollGenerator scopes its delete to them), so
+    # regenerating anything else would leave the original in place and add a
+    # second payroll for the same period beside it.
+    unless @payroll.status.to_s == "draft"
+      redirect_to @payroll, alert: "Only draft payrolls can be re-generated. " \
+                                   "This one is #{@payroll.status}." and return
+    end
+
+    employee   = @payroll.employee
+    start_date = @payroll.start_date
+    end_date   = @payroll.end_date
+
+    generator = PayrollGenerator.new(start_date: start_date, end_date: end_date, employees: [ employee ])
+    begin
+      generator.generate!
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.error("Payroll re-generation failed: #{e.class}: #{e.message}")
+      redirect_to @payroll, alert: "Could not re-generate: #{e.message}" and return
+    end
+
+    fresh = Payroll.find_by(employee: employee, start_date: start_date, end_date: end_date)
+
+    notice = "Re-generated payroll for #{employee.name}."
+    if generator.skipped_incomplete_count.positive?
+      notice += " #{helpers.pluralize(generator.skipped_incomplete_count, 'time record')} " \
+                "had a missing punch and #{generator.skipped_incomplete_count == 1 ? 'was' : 'were'} skipped."
+    end
+
+    redirect_to(fresh || payrolls_path, notice: notice)
   end
 
   def destroy

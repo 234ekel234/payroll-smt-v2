@@ -52,6 +52,12 @@ Rails.application.routes.draw do
 
   resources :holidays
   resources :payrolls do
+    member do
+      # Re-run generation for just this payroll's employee and period, rather than
+      # the whole company batch. The record is replaced, so this redirects to the
+      # new one.
+      post :regenerate
+    end
     collection do
       post :generate
       get :bulk_print

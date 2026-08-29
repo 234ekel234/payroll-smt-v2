@@ -409,4 +409,54 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_match(/Override this day/, response.body, "viewers get the breakdown but no controls")
   end
+
+  # --- SINGLE-PAYROLL RE-GENERATION ---
+  # Generation REPLACES the record, so the id changes and only drafts are eligible.
+
+  test "re-generating replaces the payroll and redirects to the new record" do
+    payroll = payroll_with_override
+    original_id = payroll.id
+
+    post regenerate_payroll_path(payroll)
+
+    fresh = Payroll.find_by(employee: payroll.employee, start_date: payroll.start_date)
+    assert_not_nil fresh
+    assert_not_equal original_id, fresh.id, "generation replaces rather than updates"
+    assert_redirected_to fresh
+    assert_nil Payroll.find_by(id: original_id), "the old draft is gone, not left beside the new one"
+  end
+
+  test "re-generating applies a manual override entered since the last run" do
+    payroll = payroll_with_override
+    record = payroll.daily_time_records.order(:date).last
+    record.update!(override_amount: 1234, override_reason: "approved")
+
+    post regenerate_payroll_path(payroll)
+    fresh = Payroll.find_by(employee: payroll.employee, start_date: payroll.start_date)
+
+    assert_equal 2034.0, fresh.gross_pay.to_f, "800 computed + 1234 overridden"
+  end
+
+  test "re-generating is refused for a payroll that is not a draft" do
+    payroll = payroll_with_override
+    payroll.update_columns(status: "processed")
+
+    post regenerate_payroll_path(payroll)
+
+    assert_redirected_to payroll
+    assert_match(/only draft/i, flash[:alert].to_s)
+    assert_not_nil Payroll.find_by(id: payroll.id), "the processed payroll is untouched"
+    assert_equal 1, Payroll.where(employee: payroll.employee, start_date: payroll.start_date).count,
+                 "and no duplicate was created beside it"
+  end
+
+  test "a viewer cannot re-generate" do
+    payroll = payroll_with_override
+    sign_in_as(users(:two)) # viewer
+
+    post regenerate_payroll_path(payroll)
+
+    assert_response :redirect
+    assert_not_nil Payroll.find_by(id: payroll.id), "the draft is untouched"
+  end
 end

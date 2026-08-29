@@ -9,9 +9,19 @@
         <%= record_history_link(@payroll, css: "btn btn-outline-secondary shadow-sm") %>
       <% end %>
       <% if can_manage_operations? %>
-      <%= link_to edit_payroll_path(@payroll), class: "btn btn-outline-primary shadow-sm" do %>
-        <i class="bi bi-pencil"></i> Edit Record
-      <% end %>
+        <%# Re-runs generation for this employee and period only. Drafts alone —
+            anything else would be left in place with a second payroll beside it. %>
+        <% if @payroll.status.to_s == "draft" %>
+          <%= button_to regenerate_payroll_path(@payroll), method: :post,
+                class: "btn btn-outline-success shadow-sm",
+                form: { data: { turbo_confirm: "Re-generate this payroll from the current time records? " \
+                                               "The existing draft is replaced." } } do %>
+            <i class="bi bi-arrow-clockwise"></i> Re-generate
+          <% end %>
+        <% end %>
+        <%= link_to edit_payroll_path(@payroll), class: "btn btn-outline-primary shadow-sm" do %>
+          <i class="bi bi-pencil"></i> Edit Record
+        <% end %>
       <% end %>
     </div>
   </div>
