@@ -350,6 +350,73 @@ the whole scheduled day; the unforgiven part is charged back as the itemised
 **Late / UT** deduction, so net pay is the same as a purely minute-based figure
 (see [How Pay Is Computed](#9-how-pay-is-computed)).
 
+### Attendance and Computation
+
+Below the earnings and deductions, the payslip lists **every day in the period** and
+what each one paid: the punches, how the day was classified, its own hourly rate, the
+worked/late/undertime/overtime/night minutes, and the day's pay.
+
+These rows are a decomposition of the payroll, not a separate calculation — they add up
+to the payroll's own earnings. If they ever don't, the payslip says so:
+
+> These days total ₱X but the payroll records ₱Y … re-generate to bring them back in step.
+
+That means the time records were changed after the payroll was generated. Click
+**Re-generate** to bring them back into agreement.
+
+Two figures on the payslip are **period-level** and are not attributed to any single
+day, so they sit outside this table: the daily **allowance**, and **absent-holiday pay**
+for a regular holiday the employee did not work.
+
+### Overriding a Day's Pay
+
+Sometimes a day has to be paid differently from what the punches produce — a shift cut
+short by management, an agreed arrangement, a correction that attendance alone cannot
+express. Staff can override any single day from the breakdown.
+
+Click the **pencil** on a day's row. You can set either:
+
+- **Minutes** — regular, overtime and night. These are priced through the normal
+  multipliers, so the day still earns at that day's proper rate. Preferred, because the
+  money stays explainable.
+- **Force amount** — a flat peso figure for the whole day, for what the rate table
+  cannot express. This **wins** over the minute fields if you fill in both.
+
+A **reason is required**. The system records who set it and when.
+
+Things to know:
+
+- **A blank field means "not overridden", not zero.** Clearing the amount hands the day
+  back to the normal computation. To genuinely pay a day nothing, enter `0`.
+- **Minutes describe the day whole.** If you set regular minutes and leave overtime
+  blank, overtime becomes zero — it does not keep the computed value.
+- **You choose the amount, not the classification.** A holiday stays holiday pay and a
+  rest day stays rest-day pay; the override only changes how much.
+- **An overridden day gets no late/undertime restore** on top. You have already said
+  what the day pays.
+- **Correcting the punches discards the override.** The day is flagged in amber so it
+  can be reviewed and the override re-applied if it still stands — a manual figure is
+  never allowed to outlive the attendance it was based on.
+- **The payroll is not re-priced until you re-generate it.** Save the override, then
+  click **Re-generate**.
+
+Overridden days are marked in blue on the payslip with their figures and reason, and the
+Day Pay column shows the computed amount struck through beneath the new one. Printed and
+PDF payslips keep that explanation but carry none of the editing controls.
+
+### Re-generating One Payroll
+
+**Re-generate** at the top of the payslip re-runs the calculation for that employee and
+period only, from the current time records — no need to re-run the whole company batch.
+Use it after correcting punches or setting an override.
+
+Two things to expect:
+
+- The payroll record is **replaced**, so its link changes. You are redirected to the new
+  one automatically.
+- Only **draft** payrolls can be re-generated. Anything else would be left in place with
+  a duplicate created beside it, so the button is hidden and the action refused.
+
 ### Printing Payslips
 
 - **Single payslip (PDF):** From the payslip view, use the browser print function or the **Print** button.
