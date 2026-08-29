@@ -33,6 +33,10 @@ class PayrollsController < ApplicationController
   def show
     @payroll = Payroll.includes(payroll_deductions: :deduction).find(params[:id])
 
+    # Per-day view of how the totals were reached, derived the same way the
+    # generator derived them so the rows add up to the payroll's own earnings.
+    @breakdown = PayrollBreakdown.new(@payroll)
+
     records          = @payroll.daily_time_records.to_a
     dtr_ids          = records.map(&:id)
 

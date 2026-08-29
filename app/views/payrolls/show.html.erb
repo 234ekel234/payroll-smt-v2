@@ -204,6 +204,8 @@
         </div>
       </div>
 
+      <%= render "payrolls/attendance_breakdown", breakdown: @breakdown %>
+
       <%# --- NET PAY FOOTER --- %>
       <div class="mt-5 p-4 rounded text-center shadow-lg" style="background-color: <%= brand_color %>; color: <%= Company.readable_text_color(brand_color) %>;">
         <h6 class="text-uppercase small mb-1 opacity-75">Net Take Home Pay</h6>

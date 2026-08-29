@@ -1,0 +1,84 @@
+<%# Per-day view of how this payroll was computed. The rows are derived the same
+    way PayrollGenerator derives the totals, so they add up to the payroll's own
+    earnings — see PayrollBreakdown#reconciles?. %>
+<div class="mt-5">
+  <div class="d-flex justify-content-between align-items-baseline mb-2">
+    <h6 class="text-uppercase fw-bold mb-0" style="letter-spacing: .05em;">Attendance &amp; Computation</h6>
+    <small class="text-muted"><%= pluralize(breakdown.rows.size, "day") %> in this period</small>
+  </div>
+
+  <% unless breakdown.reconciles? %>
+    <div class="alert alert-warning py-2 px-3 small mb-2">
+      <i class="bi bi-exclamation-triangle"></i>
+      These days total <strong><%= number_to_currency(breakdown.total, unit: "₱") %></strong>
+      but the payroll records <strong><%= number_to_currency(breakdown.payroll_day_earnings, unit: "₱") %></strong>
+      (<%= number_to_currency(breakdown.difference, unit: "₱") %> apart). The time records have
+      changed since this payroll was generated — re-generate the period to bring them back in step.
+    </div>
+  <% end %>
+
+  <div class="table-responsive border rounded">
+    <table class="table table-sm mb-0 align-middle" style="font-size: .82rem;">
+      <thead class="table-light">
+        <tr class="text-uppercase text-muted" style="font-size: .66rem; letter-spacing: .04em;">
+          <th>Date</th>
+          <th>Punches</th>
+          <th>Classification</th>
+          <th class="text-end">Rate/hr</th>
+          <th class="text-end">Worked</th>
+          <th class="text-end">Late</th>
+          <th class="text-end">UT</th>
+          <th class="text-end">OT</th>
+          <th class="text-end">Night</th>
+          <th class="text-end">Day Pay</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% breakdown.rows.each do |row| %>
+          <tr class="<%= "table-warning" if row.incomplete? %>">
+            <td class="text-nowrap">
+              <%= row.date.strftime("%b %-d") %>
+              <span class="text-muted"><%= row.date.strftime("%a") %></span>
+            </td>
+            <td class="text-nowrap font-monospace">
+              <%= row.record.clock_in&.strftime("%H:%M") || "—" %>–<%= row.record.clock_out&.strftime("%H:%M") || "—" %>
+            </td>
+            <td>
+              <% if row.incomplete? %>
+                <span class="badge bg-warning text-dark">Incomplete</span>
+              <% elsif row.multiplier_codes.empty? %>
+                <span class="badge bg-secondary">Absent</span>
+              <% else %>
+                <% row.multiplier_codes.each do |code| %>
+                  <span class="badge bg-light text-dark border font-monospace" style="font-size: .68rem;"><%= code %></span>
+                <% end %>
+              <% end %>
+            </td>
+            <td class="text-end font-monospace text-muted"><%= number_with_precision(row.hourly_rate, precision: 2) %></td>
+            <td class="text-end font-monospace"><%= minutes_as_hm(row.worked_minutes) %></td>
+            <td class="text-end font-monospace <%= "text-warning-emphasis" if row.late_minutes.positive? %>"><%= row.late_minutes.positive? ? "#{row.late_minutes}m" : "—" %></td>
+            <td class="text-end font-monospace <%= "text-warning-emphasis" if row.undertime_minutes.positive? %>"><%= row.undertime_minutes.positive? ? "#{row.undertime_minutes}m" : "—" %></td>
+            <td class="text-end font-monospace"><%= row.overtime_minutes.positive? ? minutes_as_hm(row.overtime_minutes) : "—" %></td>
+            <td class="text-end font-monospace"><%= row.night_diff_minutes.positive? ? minutes_as_hm(row.night_diff_minutes) : "—" %></td>
+            <td class="text-end font-monospace fw-bold"><%= number_with_precision(row.total, precision: 2, delimiter: ",") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot class="table-light">
+        <tr class="fw-bold">
+          <td colspan="4">Total</td>
+          <td class="text-end font-monospace"><%= minutes_as_hm(breakdown.total_worked_minutes) %></td>
+          <td colspan="4"></td>
+          <td class="text-end font-monospace"><%= number_with_precision(breakdown.total, precision: 2, delimiter: ",") %></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <p class="text-muted mt-2 mb-0" style="font-size: .72rem;">
+    Day Pay includes the day's slices, its night differential, and any late/undertime restored into
+    gross (deducted again as the Late&nbsp;/&nbsp;UT line). Allowance
+    <% if @payroll.absent_holiday_pay.to_f.positive? %>and absent-holiday pay <% end %>
+    are period-level and are not attributed to a single day.
+  </p>
+</div>
