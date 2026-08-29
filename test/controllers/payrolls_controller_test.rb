@@ -459,4 +459,24 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     assert_not_nil Payroll.find_by(id: payroll.id), "the draft is untouched"
   end
+
+  test "the printed payslip carries no interactive override controls" do
+    payroll = payroll_with_override
+
+    get payroll_url(payroll)
+    assert_response :success
+
+    body = response.body
+    breakdown = body[/Attendance &amp; Computation.*?<\/table>/m]
+    assert_not_nil breakdown, "the breakdown section must render"
+
+    # The payslip is also rendered to PDF via this same template, so every
+    # interactive control has to be excluded from print — a payslip handed to an
+    # employee must not carry edit affordances.
+    breakdown.scan(/<(form|input|button)[^>]*>/).each do
+      control = Regexp.last_match(0)
+      assert_match(/d-print-none/, control,
+                   "interactive control is not hidden in print: #{control[0, 120]}")
+    end
+  end
 end

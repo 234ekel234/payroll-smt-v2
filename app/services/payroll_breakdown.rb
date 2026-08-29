@@ -56,6 +56,11 @@ class PayrollBreakdown
       records = @payroll.daily_time_records.includes(:time_slices).sort_by(&:date)
       daily_rate = @payroll.daily_rate.to_f
 
+      # Priced with the same caches the generator uses. Without them, each
+      # overridden day costs one Holiday lookup and two PayMultiplier lookups.
+      holidays = Holiday.where(date: @payroll.start_date..@payroll.end_date).index_by(&:date)
+      multipliers = PayMultiplier.all.index_by(&:code) if records.any?(&:overridden?)
+
       records.map do |record|
         hourly = record.hourly_rate(daily_rate)
         slices = record.time_slices
@@ -82,7 +87,7 @@ class PayrollBreakdown
         # generator used — the computed figure is kept alongside so the payslip can
         # show what the manual entry replaced.
         total = if record.overridden?
-          pay = record.override_pay(daily_rate)
+          pay = record.override_pay(daily_rate, holiday: holidays[record.date], multipliers: multipliers)
           (pay[:base] + pay[:overtime] + pay[:night_diff]).round(2)
         else
           computed

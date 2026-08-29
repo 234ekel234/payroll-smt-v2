@@ -43,7 +43,7 @@
           <th class="text-end">OT</th>
           <th class="text-end">Night</th>
           <th class="text-end">Day Pay</th>
-          <% if can_override %><th class="text-end" style="width: 2rem;"></th><% end %>
+          <% if can_override %><th class="text-end d-print-none" style="width: 2rem;"></th><% end %>
         </tr>
       </thead>
       <tbody>
@@ -82,7 +82,7 @@
               <% end %>
             </td>
             <% if can_override %>
-              <td class="text-end">
+              <td class="text-end d-print-none">
                 <button class="btn btn-sm btn-link p-0 text-decoration-none" type="button"
                         data-bs-toggle="collapse" data-bs-target="#override-<%= row.record.id %>"
                         aria-expanded="false" title="Override this day's pay">
@@ -116,7 +116,7 @@
           <% end %>
 
           <% if can_override %>
-            <tr class="collapse" id="override-<%= row.record.id %>">
+            <tr class="collapse d-print-none" id="override-<%= row.record.id %>">
               <td colspan="11" class="bg-light">
                 <%= render "payrolls/override_form", row: row %>
               </td>
@@ -130,7 +130,7 @@
           <td class="text-end font-monospace"><%= minutes_as_hm(breakdown.total_worked_minutes) %></td>
           <td colspan="4"></td>
           <td class="text-end font-monospace"><%= number_with_precision(breakdown.total, precision: 2, delimiter: ",") %></td>
-          <% if can_override %><td></td><% end %>
+          <% if can_override %><td class="d-print-none"></td><% end %>
         </tr>
       </tfoot>
     </table>

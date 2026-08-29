@@ -3,7 +3,7 @@
     the normal multipliers. Setting an override does not re-price the payroll —
     the operator re-generates the period, so there stays one path to a figure. %>
 <%= form_with url: override_daily_time_record_path(row.record), method: :patch,
-              scope: :daily_time_record, class: "py-2" do |f| %>
+              scope: :daily_time_record, class: "py-2 d-print-none" do |f| %>
   <div class="row g-2 align-items-end">
     <div class="col-auto">
       <%= f.label :override_regular_minutes, "Regular", class: "form-label small text-muted mb-1" %>
@@ -49,10 +49,10 @@
     </div>
 
     <div class="col-auto">
-      <%= f.submit "Save", class: "btn btn-sm btn-primary" %>
+      <%= f.submit "Save", class: "btn btn-sm btn-primary d-print-none" %>
       <% if row.overridden? %>
         <%= button_to "Remove", override_daily_time_record_path(row.record), method: :delete,
-              class: "btn btn-sm btn-outline-secondary",
+              class: "btn btn-sm btn-outline-secondary d-print-none",
               form: { class: "d-inline", data: { turbo_confirm: "Remove the override on #{row.date.strftime('%b %-d')}?" } } %>
       <% end %>
     </div>
