@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_10_195537) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_29_052817) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,6 +68,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_10_195537) do
     t.integer "late_forgiven_minutes"
     t.integer "late_minutes"
     t.integer "night_diff_minutes"
+    t.decimal "override_amount", precision: 12, scale: 2
+    t.datetime "override_cleared_at"
+    t.integer "override_night_diff_minutes"
+    t.integer "override_overtime_minutes"
+    t.string "override_reason"
+    t.integer "override_regular_minutes"
     t.integer "overtime_minutes"
     t.time "shift_end"
     t.time "shift_start"

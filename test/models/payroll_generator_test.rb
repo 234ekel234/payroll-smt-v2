@@ -290,4 +290,102 @@ class PayrollGeneratorTest < ActiveSupport::TestCase
     # ...and the deduction is 75 min at 800/11/60, not at the old 800/8/60 (₱125).
     assert_in_delta 90.91, payroll.late_ut_amount, 0.01
   end
+
+  # --- MANUAL PER-DAY OVERRIDES ---
+  # An overridden day is priced from what the operator entered, not from its
+  # slices, and the day's TYPE still comes from the calendar.
+
+  def overridable_day(person_id:, date:, work_days: Date::DAYNAMES, **override)
+    employee = Employee.create!(
+      name: person_id, person_id: person_id, basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00", work_days: work_days
+    )
+    record = DailyTimeRecord.create!(
+      employee: employee, date: date,
+      clock_in:  Time.zone.local(date.year, date.month, date.day, 8, 0),
+      clock_out: Time.zone.local(date.year, date.month, date.day, 12, 0) # half a day
+    )
+    record.update!(override.merge(override_reason: "approved")) if override.any?
+    PayrollGenerator.new(start_date: date, end_date: date, employees: [ employee ]).generate!
+    Payroll.find_by(employee: employee, start_date: date)
+  end
+
+  test "a flat amount override replaces the day entirely" do
+    payroll = overridable_day(person_id: "TOV-1", date: @start_date, override_amount: 950)
+
+    assert_equal 950.0, payroll.gross_pay.to_f
+    assert_equal 950.0, payroll.basic_pay.to_f
+  end
+
+  test "minute overrides are priced through the rate table" do
+    payroll = overridable_day(person_id: "TOV-2", date: @start_date,
+                              override_regular_minutes: 480, override_overtime_minutes: 60)
+
+    assert_equal 800.0, payroll.basic_pay.to_f, "480 min at 100/hr"
+    assert_equal 125.0, payroll.overtime_pay.to_f, "60 min at 100/hr x 125%"
+    assert_equal 925.0, payroll.gross_pay.to_f
+  end
+
+  test "an override on a rest day is booked as rest-day pay at the rest-day rate" do
+    sunday = Date.new(2026, 4, 5)
+    payroll = overridable_day(person_id: "TOV-3", date: sunday, work_days: Date::DAYNAMES[1..6],
+                              override_regular_minutes: 480)
+
+    assert_equal 1040.0, payroll.rest_day_pay.to_f, "480 min at 100/hr x 130%"
+    assert_equal 0.0, payroll.basic_pay.to_f, "the operator sets the amount, not the classification"
+  end
+
+  test "a flat override on a holiday still lands in holiday pay" do
+    holiday = Date.new(2026, 4, 9)
+    Holiday.find_or_create_by!(date: holiday) do |h|
+      h.name = "Test Regular Holiday"
+      h.holiday_type = "regular"
+    end
+    payroll = overridable_day(person_id: "TOV-4", date: holiday, override_amount: 1000)
+
+    assert_equal 1000.0, payroll.holiday_pay.to_f
+    assert_equal 0.0, payroll.basic_pay.to_f
+  end
+
+  test "an overridden day draws no tardiness restore on top" do
+    # The half-day punch would normally restore 4 hours of undertime into gross.
+    # The operator has already said what the day pays.
+    payroll = overridable_day(person_id: "TOV-5", date: @start_date, override_amount: 500)
+
+    assert_equal 500.0, payroll.gross_pay.to_f, "no undertime restore on an overridden day"
+    assert_equal 0.0, payroll.late_ut_amount, "and nothing deducted for it either"
+  end
+
+  test "a flat amount wins over minute overrides" do
+    payroll = overridable_day(person_id: "TOV-6", date: @start_date,
+                              override_amount: 700, override_regular_minutes: 480)
+
+    assert_equal 700.0, payroll.gross_pay.to_f
+  end
+
+  test "days without an override are untouched by a neighbour that has one" do
+    employee = Employee.create!(
+      name: "Mixed", person_id: "TOV-7", basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00", work_days: Date::DAYNAMES
+    )
+    full = DailyTimeRecord.create!(
+      employee: employee, date: @start_date,
+      clock_in:  Time.zone.local(@start_date.year, @start_date.month, @start_date.day, 8, 0),
+      clock_out: Time.zone.local(@start_date.year, @start_date.month, @start_date.day, 17, 0)
+    )
+    second = @start_date + 1
+    DailyTimeRecord.create!(
+      employee: employee, date: second,
+      clock_in:  Time.zone.local(second.year, second.month, second.day, 8, 0),
+      clock_out: Time.zone.local(second.year, second.month, second.day, 17, 0)
+    ).update!(override_amount: 100, override_reason: "approved")
+
+    PayrollGenerator.new(start_date: @start_date, end_date: second, employees: [ employee ]).generate!
+    payroll = Payroll.find_by(employee: employee, start_date: @start_date)
+
+    assert_equal 900.0, payroll.gross_pay.to_f, "800 computed + 100 overridden"
+    assert_not_nil full.reload
+  end
 end

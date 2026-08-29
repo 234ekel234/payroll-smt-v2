@@ -72,10 +72,20 @@ class PayrollGenerator
     total_allowance = (employee.allowance_per_day.to_f * days_present)
 
     # 2. Process Time Slices
+    #
+    # Days carrying a manual override are priced from the override instead (step
+    # 2a). Their slices are skipped entirely rather than blended, so an overridden
+    # day is exactly what the operator entered and nothing leaks through from the
+    # computation it replaced.
+    overridden = period_dtrs.select(&:overridden?)
+    overridden_ids = overridden.map(&:id).to_set
+
     slices = TimeSlice.where(daily_time_record_id: dtr_ids)
     totals = { basic_pay: 0.0, overtime_pay: 0.0, holiday_pay: 0.0, rest_day_pay: 0.0, night_diff_pay: 0.0 }
 
     slices.each do |slice|
+      next if overridden_ids.include?(slice.daily_time_record_id)
+
       duration_mins = slice.minutes.to_f
       next if duration_mins <= 0
 
@@ -111,6 +121,18 @@ class PayrollGenerator
       slice.update_column(:pay, slice_money.round(2))
     end
 
+    # 2a. Manually overridden days, priced by DailyTimeRecord#override_pay — the
+    # same method PayrollBreakdown uses to explain them, so the payslip can never
+    # disagree with the payroll. Minute overrides still go through the rate table,
+    # so the money remains `minutes x rate x multiplier`.
+    overridden.each do |dtr|
+      pay = dtr.override_pay(daily_rate, holiday: holiday_for(dtr.date), multipliers: multiplier_cache)
+
+      totals[pay[:bucket]]              += pay[:base]
+      totals[ot_bucket(pay[:bucket])]   += pay[:overtime]
+      totals[:night_diff_pay]           += pay[:night_diff]
+    end
+
     # 2b. Restore tardiness to a "whole" basic pay. A late clock-in or an early
     # clock-out logs fewer paid minutes, so basic_pay is already reduced by both.
     # Add that value back here (so gross reflects the full scheduled day) and deduct
@@ -129,6 +151,10 @@ class PayrollGenerator
     late_ut_value  = 0.0
 
     period_dtrs.each do |dtr|
+      # An overridden day is already exactly what the operator said it pays;
+      # restoring tardiness on top would add pay they did not ask for.
+      next if dtr.overridden?
+
       rate     = hourly_rate_by_dtr.fetch(dtr.id, default_hourly_rate) / 60.0
       lost     = dtr.late_minutes.to_i + dtr.undertime_minutes.to_i
       forgiven = dtr.late_forgiven_minutes.to_i
@@ -188,6 +214,21 @@ class PayrollGenerator
       late_ut: late_ut_value
     )
     payroll
+  end
+
+  # --- MANUAL OVERRIDES ---
+
+  # Overtime on a premium day stays in that day's bucket, exactly as it does for a
+  # computed day — rest-day overtime money belongs under rest-day pay.
+  def ot_bucket(bucket) = bucket == :basic_pay ? :overtime_pay : bucket
+
+  def holiday_for(date)
+    @holiday_cache ||= Holiday.where(date: @start_date..@end_date).index_by(&:date)
+    @holiday_cache[date]
+  end
+
+  def multiplier_cache
+    @multiplier_cache ||= PayMultiplier.all.index_by(&:code)
   end
 
   # Returns the total holiday pay owed to an employee who was absent on regular holidays

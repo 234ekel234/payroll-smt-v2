@@ -1,6 +1,9 @@
 class DailyTimeRecordsController < ApplicationController
-  before_action :require_staff, only: %i[new create edit update destroy import_file import_google]
-  before_action :set_daily_time_record, only: %i[show edit update destroy]
+  before_action :require_staff,
+                only: %i[new create edit update destroy import_file import_google
+                         override remove_override]
+  before_action :set_daily_time_record,
+                only: %i[show edit update destroy override remove_override]
 
   def index
     # 1. Base query with eager loading to prevent N+1 queries
@@ -111,7 +114,42 @@ class DailyTimeRecordsController < ApplicationController
     end
   end
 
+  # Sets a manual pay override on one day. Kept apart from #update so an override
+  # can never be set as a side effect of an ordinary attendance edit, and so the
+  # audit trail shows a deliberate act.
+  #
+  # Setting the override does NOT re-price the payroll — the operator re-generates
+  # the period to apply it. That keeps one path to a payroll figure (generation)
+  # rather than two, and the payslip flags the payroll as out of step meanwhile.
+  def override
+    if @daily_time_record.update(override_params.merge(override_cleared_at: nil))
+      redirect_back fallback_location: daily_time_record_path(@daily_time_record),
+                    notice: "Override saved for #{@daily_time_record.date.strftime('%b %-d')}. " \
+                            "Re-generate the payroll to apply it."
+    else
+      redirect_back fallback_location: daily_time_record_path(@daily_time_record),
+                    alert: @daily_time_record.errors.full_messages.to_sentence
+    end
+  end
+
+  def remove_override
+    @daily_time_record.clear_override!(mark: false)
+    @daily_time_record.save!
+    redirect_back fallback_location: daily_time_record_path(@daily_time_record),
+                  notice: "Override removed. Re-generate the payroll to apply it."
+  end
+
   private
+
+  def override_params
+    permitted = params.require(:daily_time_record).permit(
+      :override_amount, :override_reason,
+      :override_regular_minutes, :override_overtime_minutes, :override_night_diff_minutes
+    )
+    # Blank fields mean "not set", not zero — otherwise clearing the amount field
+    # would pin the day to ₱0.00 rather than handing it back to the computation.
+    permitted.to_h.transform_values { |v| v.presence }
+  end
 
   def set_daily_time_record
     @daily_time_record = DailyTimeRecord.find(params[:id])

@@ -1,0 +1,67 @@
+<%# Inline editor for one day's pay. Two forms, in precedence order: a flat
+    amount (the escape hatch) beats the minute buckets, which are priced through
+    the normal multipliers. Setting an override does not re-price the payroll —
+    the operator re-generates the period, so there stays one path to a figure. %>
+<%= form_with url: override_daily_time_record_path(row.record), method: :patch,
+              scope: :daily_time_record, class: "py-2" do |f| %>
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <%= f.label :override_regular_minutes, "Regular", class: "form-label small text-muted mb-1" %>
+      <div class="input-group input-group-sm" style="width: 8rem;">
+        <%= f.number_field :override_regular_minutes, min: 0, step: 1, class: "form-control",
+              value: row.record.override_regular_minutes,
+              placeholder: (row.worked_minutes - row.overtime_minutes) %>
+        <span class="input-group-text">m</span>
+      </div>
+    </div>
+
+    <div class="col-auto">
+      <%= f.label :override_overtime_minutes, "Overtime", class: "form-label small text-muted mb-1" %>
+      <div class="input-group input-group-sm" style="width: 8rem;">
+        <%= f.number_field :override_overtime_minutes, min: 0, step: 1, class: "form-control",
+              value: row.record.override_overtime_minutes, placeholder: row.overtime_minutes %>
+        <span class="input-group-text">m</span>
+      </div>
+    </div>
+
+    <div class="col-auto">
+      <%= f.label :override_night_diff_minutes, "Night", class: "form-label small text-muted mb-1" %>
+      <div class="input-group input-group-sm" style="width: 8rem;">
+        <%= f.number_field :override_night_diff_minutes, min: 0, step: 1, class: "form-control",
+              value: row.record.override_night_diff_minutes, placeholder: row.night_diff_minutes %>
+        <span class="input-group-text">m</span>
+      </div>
+    </div>
+
+    <div class="col-auto border-start ps-3">
+      <%= f.label :override_amount, "Or force amount", class: "form-label small text-muted mb-1" %>
+      <div class="input-group input-group-sm" style="width: 10rem;">
+        <span class="input-group-text">₱</span>
+        <%= f.number_field :override_amount, step: :any, min: 0, class: "form-control",
+              value: row.record.override_amount, placeholder: number_with_precision(row.computed_total, precision: 2) %>
+      </div>
+    </div>
+
+    <div class="col">
+      <%= f.label :override_reason, "Reason (required)", class: "form-label small text-muted mb-1" %>
+      <%= f.text_field :override_reason, class: "form-control form-control-sm",
+            value: row.record.override_reason, placeholder: "why this day is being changed" %>
+    </div>
+
+    <div class="col-auto">
+      <%= f.submit "Save", class: "btn btn-sm btn-primary" %>
+      <% if row.overridden? %>
+        <%= button_to "Remove", override_daily_time_record_path(row.record), method: :delete,
+              class: "btn btn-sm btn-outline-secondary",
+              form: { class: "d-inline", data: { turbo_confirm: "Remove the override on #{row.date.strftime('%b %-d')}?" } } %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="form-text mt-1" style="font-size: .7rem;">
+    Placeholders show what the computation produced. A blank field means “not overridden”,
+    not zero. <strong>Force amount</strong> wins over the minute fields when both are set.
+    Correcting this day's punches later discards the override.
+    Re-generate the payroll to apply any change.
+  </div>
+<% end %>

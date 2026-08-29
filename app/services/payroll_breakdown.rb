@@ -12,7 +12,8 @@
 # generator, which skips them entirely.
 class PayrollBreakdown
   Row = Struct.new(
-    :record, :hourly_rate, :slice_pay, :night_diff_pay, :restored_pay, :total,
+    :record, :hourly_rate, :slice_pay, :night_diff_pay, :restored_pay,
+    :computed_total, :total,
     keyword_init: true
   ) do
     def date          = record.date
@@ -35,6 +36,15 @@ class PayrollBreakdown
       return "Absent" if codes.empty?
       codes.join(" + ")
     end
+
+    def overridden?               = record.overridden?
+    def override_amount?          = record.override_amount?
+    def override_reason           = record.override_reason
+    def override_recently_cleared? = record.override_recently_cleared?
+
+    # True when the operator's figure differs from what the computation produced —
+    # the case worth drawing attention to on the payslip.
+    def override_changes_pay? = overridden? && (total - computed_total).abs >= 0.01
   end
 
   def initialize(payroll)
@@ -50,19 +60,41 @@ class PayrollBreakdown
         hourly = record.hourly_rate(daily_rate)
         slices = record.time_slices
 
-        slice_pay = slices.sum { |s| s.pay.to_f }
+        # Priced from the slice itself rather than read from its `pay` column. The
+        # generator only writes that column for days it actually priced, so an
+        # overridden day's slices carry nothing — and "what this day would have
+        # paid" is exactly the figure the payslip needs to show beside an override.
+        # Same formula the generator uses, so the two agree for ordinary days.
+        slice_pay = slices.sum do |s|
+          percent = s.multiplier_percent.to_f
+          percent = 100.0 unless percent.positive?
+          (s.minutes.to_i / 60.0) * hourly * (percent / 100.0)
+        end
         night_pay = slices.select(&:night_diff)
                           .sum { |s| (s.minutes.to_i / 60.0) * hourly * PayrollGenerator::NIGHT_DIFF_RATE }
         # Late and undertime are restored into pay and deducted again as the
         # "Late / UT" line, so the day's gross contribution includes them.
         restored = (record.late_minutes.to_i + record.undertime_minutes.to_i) * hourly / 60.0
 
+        computed = (slice_pay + night_pay + restored).round(2)
+
+        # An overridden day is priced by the override, through the same method the
+        # generator used — the computed figure is kept alongside so the payslip can
+        # show what the manual entry replaced.
+        total = if record.overridden?
+          pay = record.override_pay(daily_rate)
+          (pay[:base] + pay[:overtime] + pay[:night_diff]).round(2)
+        else
+          computed
+        end
+
         Row.new(
           record: record, hourly_rate: hourly,
           slice_pay: slice_pay.round(2),
           night_diff_pay: night_pay.round(2),
           restored_pay: restored.round(2),
-          total: (slice_pay + night_pay + restored).round(2)
+          computed_total: computed,
+          total: total
         )
       end
     end
@@ -79,8 +111,12 @@ class PayrollBreakdown
 
   def difference = (total - payroll_day_earnings).round(2)
 
-  # Slice pay is written per slice by the generator and rounded there, so a period
-  # can drift a centavo or two from the payroll's own rounding. A gap wider than
-  # that means the payroll no longer matches its time records — regenerate.
+  # A period can drift a centavo or two from the payroll's own rounding. A gap
+  # wider than that means the payroll no longer matches its time records.
+  #
+  # Note what this cannot catch: shortening a day does not change gross, because
+  # late/undertime is restored into pay and deducted again, so a half day still
+  # grosses a whole one. Punch corrections that only move tardiness are invisible
+  # here by design — it is the deduction that changes, not the earnings.
   def reconciles? = difference.abs <= 0.05
 end

@@ -41,6 +41,13 @@ Rails.application.routes.draw do
       post :import_file   # /daily_time_records/import_file
       post :import_google # /daily_time_records/import_google
     end
+    member do
+      # Manual per-day pay override, set and removed from the payslip breakdown.
+      # Separate from #update so the override can never be set as a side effect of
+      # an ordinary attendance edit.
+      patch  :override
+      delete :override, action: :remove_override
+    end
   end
 
   resources :holidays

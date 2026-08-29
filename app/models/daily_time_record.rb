@@ -15,8 +15,29 @@ class DailyTimeRecord < ApplicationRecord
     message: "already has a time record for this employee"
   }
 
+  # The three minute buckets a manual override can set. Declared here because the
+  # validations below reference it. See the MANUAL PAY OVERRIDE section for how
+  # they are applied.
+  OVERRIDE_MINUTE_FIELDS = %i[
+    override_regular_minutes override_overtime_minutes override_night_diff_minutes
+  ].freeze
+
+  # A manual change to pay has to carry its justification. PaperTrail records who
+  # made it and when; this makes sure it also records why.
+  validates :override_reason, presence: { message: "is required when overriding a day's pay" },
+                              if: -> { overridden? }
+  validates :override_amount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates(*OVERRIDE_MINUTE_FIELDS,
+            numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true)
+
   # 0. Freeze the schedule this day was measured against, before anything slices.
   before_validation :snapshot_shift, on: :create
+
+  # An override describes a specific set of punches. Correcting those punches
+  # invalidates it, so it is discarded and the day flagged — a stale manual figure
+  # must never outlive the attendance it was based on.
+  before_save :discard_override_on_punch_change,
+              if: -> { overridden? && (clock_in_changed? || clock_out_changed?) }
 
   # 1. Fix the date if it's an overnight shift
   before_validation :fix_overnight_clock_out, if: -> { clock_in && clock_out && (clock_in_changed? || clock_out_changed?) }
@@ -110,6 +131,89 @@ class DailyTimeRecord < ApplicationRecord
     daily_rate.to_f / (paid_minutes_basis / 60.0)
   end
 
+  # --- MANUAL PAY OVERRIDE ---
+  # A day's computed pay can be replaced by hand. Two forms, in precedence order:
+  #
+  #   1. `override_amount` — a flat figure for the whole day. The escape hatch,
+  #      for what the rate table cannot express.
+  #   2. minute overrides — regular / overtime / night-diff minutes, priced
+  #      through the normal multipliers, so the rate table still governs.
+  #
+  # They live here rather than on the payroll or the slices because both of those
+  # are rebuilt wholesale on every run and an override there would silently vanish.
+
+  def override_minutes? = OVERRIDE_MINUTE_FIELDS.any? { |f| self[f].present? }
+  def override_amount?  = override_amount.present?
+  def overridden?       = override_amount? || override_minutes?
+
+  # When minute overrides are in play, all three read from the override — a day is
+  # described whole, not patched field by field, so a blank means zero rather than
+  # "fall back to what was computed".
+  def effective_regular_minutes
+    override_minutes? ? override_regular_minutes.to_i : (total_work_minutes - overtime_minutes.to_i)
+  end
+
+  def effective_overtime_minutes
+    override_minutes? ? override_overtime_minutes.to_i : overtime_minutes.to_i
+  end
+
+  def effective_night_diff_minutes
+    override_minutes? ? override_night_diff_minutes.to_i : night_diff_minutes.to_i
+  end
+
+  # What an overridden day pays, and which bucket it belongs to. One definition,
+  # used by PayrollGenerator when it prices the payroll and by PayrollBreakdown
+  # when it explains it — so the payslip can never disagree with the payroll.
+  #
+  # The day's *type* comes from the calendar, not the operator: a holiday override
+  # is booked as holiday pay, a rest-day override as rest-day pay. The operator
+  # sets the amount, not the classification. Callers with many records to price
+  # inject their caches; a caller with one day lets it look up.
+  def override_pay(daily_rate, holiday: :lookup, multipliers: nil)
+    holiday = Holiday.find_by(date: date) if holiday == :lookup
+    rest_day = scheduled_work_days.exclude?(date.strftime("%A"))
+    hourly   = hourly_rate(daily_rate)
+
+    bucket = if holiday then :holiday_pay
+    elsif rest_day      then :rest_day_pay
+    else                     :basic_pay
+    end
+
+    night = (effective_night_diff_minutes / 60.0) * hourly * PayrollGenerator::NIGHT_DIFF_RATE
+
+    if override_amount?
+      return { bucket: bucket, base: override_amount.to_f, overtime: 0.0, night_diff: night }
+    end
+
+    base_pct, ot_pct = [ false, true ].map do |ot|
+      code = TimeSlicerService.multiplier_code_for(
+        holiday_type: holiday&.holiday_type, rest_day: rest_day, overtime: ot
+      )
+      record = multipliers ? multipliers[code] : PayMultiplier.find_by(code: code)
+      record&.base_multiplier&.to_f || (ot ? 1.25 : 1.0)
+    end
+
+    {
+      bucket: bucket,
+      base: (effective_regular_minutes / 60.0) * hourly * base_pct,
+      overtime: (effective_overtime_minutes / 60.0) * hourly * ot_pct,
+      night_diff: night
+    }
+  end
+
+  # Drops the override and records that it happened, so the day can be flagged for
+  # review rather than quietly reverting to the computed figure.
+  def clear_override!(mark: true)
+    assign_attributes(
+      override_amount: nil, override_reason: nil,
+      override_regular_minutes: nil, override_overtime_minutes: nil,
+      override_night_diff_minutes: nil,
+      override_cleared_at: (mark ? Time.current : nil)
+    )
+  end
+
+  def override_recently_cleared? = override_cleared_at.present?
+
   def total_work_minutes
     time_slices.map(&:minutes).sum
   end
@@ -151,6 +255,10 @@ class DailyTimeRecord < ApplicationRecord
     return 0 if overlap_end <= overlap_start
 
     ((overlap_end - overlap_start) / 60).to_i
+  end
+
+  def discard_override_on_punch_change
+    clear_override!
   end
 
   # Copy the employee's effective schedule onto the record at creation. Only fills

@@ -1,6 +1,9 @@
 <%# Per-day view of how this payroll was computed. The rows are derived the same
     way PayrollGenerator derives the totals, so they add up to the payroll's own
     earnings — see PayrollBreakdown#reconciles?. %>
+<%# Overriding a day's pay is an operational act, so it follows the same staff
+    gate as editing attendance — viewers see the breakdown but no controls. %>
+<% can_override = can_manage_operations? %>
 <div class="mt-5">
   <div class="d-flex justify-content-between align-items-baseline mb-2">
     <h6 class="text-uppercase fw-bold mb-0" style="letter-spacing: .05em;">Attendance &amp; Computation</h6>
@@ -31,6 +34,7 @@
           <th class="text-end">OT</th>
           <th class="text-end">Night</th>
           <th class="text-end">Day Pay</th>
+          <% if can_override %><th class="text-end" style="width: 2rem;"></th><% end %>
         </tr>
       </thead>
       <tbody>
@@ -60,8 +64,55 @@
             <td class="text-end font-monospace <%= "text-warning-emphasis" if row.undertime_minutes.positive? %>"><%= row.undertime_minutes.positive? ? "#{row.undertime_minutes}m" : "—" %></td>
             <td class="text-end font-monospace"><%= row.overtime_minutes.positive? ? minutes_as_hm(row.overtime_minutes) : "—" %></td>
             <td class="text-end font-monospace"><%= row.night_diff_minutes.positive? ? minutes_as_hm(row.night_diff_minutes) : "—" %></td>
-            <td class="text-end font-monospace fw-bold"><%= number_with_precision(row.total, precision: 2, delimiter: ",") %></td>
+            <td class="text-end font-monospace fw-bold">
+              <%= number_with_precision(row.total, precision: 2, delimiter: ",") %>
+              <% if row.override_changes_pay? %>
+                <div class="text-muted fw-normal text-decoration-line-through" style="font-size: .7rem;">
+                  <%= number_with_precision(row.computed_total, precision: 2, delimiter: ",") %>
+                </div>
+              <% end %>
+            </td>
+            <% if can_override %>
+              <td class="text-end">
+                <button class="btn btn-sm btn-link p-0 text-decoration-none" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#override-<%= row.record.id %>"
+                        aria-expanded="false" title="Override this day's pay">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+              </td>
+            <% end %>
           </tr>
+
+          <% if row.overridden? || row.override_recently_cleared? %>
+            <tr class="<%= row.overridden? ? "table-info" : "table-warning" %>">
+              <td colspan="<%= can_override ? 11 : 10 %>" class="small py-1">
+                <% if row.overridden? %>
+                  <i class="bi bi-pencil-fill"></i>
+                  <strong>Manual override</strong> —
+                  <% if row.override_amount? %>
+                    flat amount
+                  <% else %>
+                    <%= row.record.effective_regular_minutes %>m regular,
+                    <%= row.record.effective_overtime_minutes %>m OT,
+                    <%= row.record.effective_night_diff_minutes %>m night
+                  <% end %>
+                  · <span class="fst-italic"><%= row.override_reason %></span>
+                <% else %>
+                  <i class="bi bi-exclamation-triangle"></i>
+                  An override on this day was <strong>discarded</strong> when the punches were
+                  corrected. Review and re-apply it if it still stands.
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+
+          <% if can_override %>
+            <tr class="collapse" id="override-<%= row.record.id %>">
+              <td colspan="11" class="bg-light">
+                <%= render "payrolls/override_form", row: row %>
+              </td>
+            </tr>
+          <% end %>
         <% end %>
       </tbody>
       <tfoot class="table-light">
@@ -70,6 +121,7 @@
           <td class="text-end font-monospace"><%= minutes_as_hm(breakdown.total_worked_minutes) %></td>
           <td colspan="4"></td>
           <td class="text-end font-monospace"><%= number_with_precision(breakdown.total, precision: 2, delimiter: ",") %></td>
+          <% if can_override %><td></td><% end %>
         </tr>
       </tfoot>
     </table>

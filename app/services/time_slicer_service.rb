@@ -11,6 +11,25 @@ class TimeSlicerService
   # The zero-work summary, also used by DailyTimeRecord to RESET a record whose
   # punches were cleared. Exposed on the class so the caller doesn't need an
   # instance (a record with no clock-in/out has nothing to slice).
+  # What a day of this shape is called: `REGULAR`, `OD-OT`, `RH-RD-OT` and so on.
+  # On the class because PayrollGenerator needs the same answer for a day it is
+  # pricing from a manual override rather than from slices — one definition of the
+  # naming rule, used by both, so the two can never drift.
+  def self.multiplier_code_for(holiday_type:, rest_day:, overtime:)
+    parts = []
+    case holiday_type.to_s.downcase
+    when "regular"                        then parts << "RH"
+    when "special", "special non-working" then parts << "SNWH"
+    end
+    parts << "RD" if rest_day
+    parts << "OT" if overtime
+
+    if parts.empty?              then "REGULAR"
+    elsif parts == [ "OT" ]      then "OD-OT"
+    else                              parts.join("-")
+    end
+  end
+
   def self.empty_summary
     {
       total_work_minutes: 0,
@@ -197,23 +216,7 @@ class TimeSlicerService
   end
 
   def build_multiplier_code(h_type, rest, ot)
-    code_parts = []
-    case h_type
-    when "regular"
-      code_parts << "RH"
-    when "special", "special non-working"
-      code_parts << "SNWH"
-    end
-    code_parts << "RD" if rest
-    code_parts << "OT" if ot
-
-    if code_parts.empty?
-      "REGULAR"
-    elsif code_parts == [ "OT" ]
-      "OD-OT"
-    else
-      code_parts.join("-")
-    end
+    self.class.multiplier_code_for(holiday_type: h_type, rest_day: rest, overtime: ot)
   end
 
   def slice_is_break?(s_t, e_t)

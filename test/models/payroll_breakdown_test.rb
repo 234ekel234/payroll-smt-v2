@@ -109,7 +109,10 @@ class PayrollBreakdownTest < ActiveSupport::TestCase
     payroll = generate(date, date)
 
     # Correct the punch without re-generating — the payroll is now stale.
-    record.update!(clock_out: Time.zone.parse("#{date} 12:00"))
+    # The change has to be one that actually moves the money: shortening a day
+    # does NOT, because late/undertime is restored into gross and deducted again,
+    # so a half day still grosses a whole one. Overtime is a real change.
+    record.update!(clock_out: Time.zone.parse("#{date} 19:00"))
 
     breakdown = PayrollBreakdown.new(payroll.reload)
 

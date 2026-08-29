@@ -378,4 +378,73 @@ class DailyTimeRecordTest < ActiveSupport::TestCase
 
     assert_equal 540, dtr.scheduled_paid_minutes, "the day keeps the schedule it was worked under"
   end
+
+  # --- MANUAL PAY OVERRIDE ---
+  # An override replaces a day's computed pay. It lives on the record because both
+  # payrolls and time slices are rebuilt wholesale and would lose it.
+
+  test "an override requires a reason" do
+    record = record_for
+    record.override_amount = 500
+
+    assert_not record.valid?
+    assert_includes record.errors[:override_reason], "is required when overriding a day's pay"
+
+    record.override_reason = "approved by manager"
+    assert record.valid?
+  end
+
+  test "negative overrides are rejected" do
+    record = record_for
+    record.override_reason = "test"
+
+    record.override_amount = -1
+    assert_not record.valid?
+
+    record.override_amount = nil
+    record.override_regular_minutes = -5
+    assert_not record.valid?
+  end
+
+  test "minute overrides describe the day whole, so a blank field reads as zero" do
+    give_employee_a_shift
+    record = record_for
+    record.save!
+    assert_equal record.overtime_minutes.to_i, record.effective_overtime_minutes
+
+    record.update!(override_regular_minutes: 480, override_reason: "agreed")
+
+    assert_equal 480, record.effective_regular_minutes
+    assert_equal 0, record.effective_overtime_minutes, "an unset bucket is zero, not the computed value"
+    assert_equal 0, record.effective_night_diff_minutes
+  end
+
+  test "correcting the punches discards the override and flags the day" do
+    give_employee_a_shift
+    record = record_for
+    record.save!
+    record.update!(override_amount: 950, override_reason: "approved")
+    assert record.overridden?
+
+    record.update!(clock_out: Time.zone.local(@date.year, @date.month, @date.day, 16, 0))
+    record.reload
+
+    assert_not record.overridden?, "a stale figure must not outlive the punches it was based on"
+    assert_nil record.override_amount
+    assert_nil record.override_reason
+    assert record.override_recently_cleared?, "the day is flagged so it can be reviewed"
+  end
+
+  test "an unrelated save keeps the override" do
+    give_employee_a_shift
+    record = record_for
+    record.save!
+    record.update!(override_amount: 950, override_reason: "approved")
+
+    record.update!(abnormal_situation: "Noted")
+    record.reload
+
+    assert record.overridden?, "only a punch change invalidates an override"
+    assert_equal 950.0, record.override_amount.to_f
+  end
 end

@@ -103,4 +103,86 @@ class DailyTimeRecordsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to daily_time_records_url
   end
+
+  # --- MANUAL PAY OVERRIDE ---
+  # A separate action from #update so an override can never be set as a side
+  # effect of an ordinary attendance edit.
+
+  def overridable_record
+    employee = Employee.create!(
+      name: "Override Subject", person_id: "TDTROV", basic_rate: 800.0,
+      shift_start: "08:00:00", shift_end: "17:00:00", work_days: Date::DAYNAMES
+    )
+    DailyTimeRecord.create!(
+      employee: employee, date: Date.new(2026, 4, 6),
+      clock_in:  Time.zone.parse("2026-04-06 08:00"),
+      clock_out: Time.zone.parse("2026-04-06 17:00")
+    )
+  end
+
+  test "saving an override records the figure and the reason" do
+    record = overridable_record
+
+    patch override_daily_time_record_url(record), params: {
+      daily_time_record: { override_amount: "950", override_reason: "approved by manager" }
+    }
+
+    record.reload
+    assert_equal 950.0, record.override_amount.to_f
+    assert_equal "approved by manager", record.override_reason
+    assert record.overridden?
+  end
+
+  test "an override without a reason is rejected" do
+    record = overridable_record
+
+    patch override_daily_time_record_url(record), params: {
+      daily_time_record: { override_amount: "950", override_reason: "" }
+    }
+
+    assert_not record.reload.overridden?
+    assert_match(/reason/i, flash[:alert].to_s)
+  end
+
+  test "blank fields mean not-overridden rather than zero" do
+    record = overridable_record
+
+    patch override_daily_time_record_url(record), params: {
+      daily_time_record: {
+        override_amount: "", override_regular_minutes: "480",
+        override_overtime_minutes: "", override_reason: "agreed"
+      }
+    }
+
+    record.reload
+    assert_nil record.override_amount, "a blank amount must not pin the day to zero"
+    assert_equal 480, record.override_regular_minutes
+    assert_nil record.override_overtime_minutes
+  end
+
+  test "removing an override clears it without flagging the day" do
+    record = overridable_record
+    record.update!(override_amount: 950, override_reason: "approved")
+
+    delete override_daily_time_record_url(record)
+
+    record.reload
+    assert_not record.overridden?
+    assert_not record.override_recently_cleared?, "a deliberate removal is not a discarded override"
+  end
+
+  test "saving an override clears a previous discard flag" do
+    record = overridable_record
+    record.update!(override_amount: 950, override_reason: "approved")
+    record.update!(clock_out: Time.zone.parse("2026-04-06 16:00")) # discards it
+    assert record.reload.override_recently_cleared?
+
+    patch override_daily_time_record_url(record), params: {
+      daily_time_record: { override_amount: "800", override_reason: "re-approved" }
+    }
+
+    record.reload
+    assert record.overridden?
+    assert_not record.override_recently_cleared?, "re-applying resolves the flag"
+  end
 end

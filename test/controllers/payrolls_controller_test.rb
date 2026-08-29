@@ -349,4 +349,64 @@ class PayrollsControllerTest < ActionDispatch::IntegrationTest
                    "#{person_id}: the tile and the time record disagree on overtime"
     end
   end
+
+  # --- ATTENDANCE BREAKDOWN ON THE PAYSLIP ---
+
+  def payroll_with_override
+    employee = Employee.create!(
+      name: "Breakdown View", person_id: "TBV-1", basic_rate: 800.0, allowance_per_day: 0.0,
+      shift_start: "08:00:00", shift_end: "17:00:00",
+      break_start: "12:00:00", break_end: "13:00:00", work_days: Date::DAYNAMES,
+      apply_sss: false, apply_phic: false, apply_hdmf: false
+    )
+    first = Date.new(2026, 4, 6)
+    DailyTimeRecord.create!(
+      employee: employee, date: first,
+      clock_in: Time.zone.parse("#{first} 08:00"), clock_out: Time.zone.parse("#{first} 17:00")
+    )
+    DailyTimeRecord.create!(
+      employee: employee, date: first + 1,
+      clock_in: Time.zone.parse("#{first + 1} 08:00"), clock_out: Time.zone.parse("#{first + 1} 12:00")
+    ).update!(override_regular_minutes: 480, override_overtime_minutes: 60, override_reason: "approved OT")
+
+    PayrollGenerator.new(start_date: first, end_date: first + 1, employees: [ employee ]).generate!
+    Payroll.find_by(employee: employee, start_date: first)
+  end
+
+  test "the payslip renders a per-day attendance breakdown" do
+    payroll = payroll_with_override
+
+    get payroll_url(payroll)
+
+    assert_response :success
+    assert_select "table" do
+      assert_select "th", text: /Day Pay/
+    end
+    assert_match "Attendance", response.body
+    breakdown = @controller.instance_variable_get(:@breakdown)
+    assert_equal 2, breakdown.rows.size
+    assert breakdown.reconciles?, "the rows must add up to the payroll"
+  end
+
+  test "an overridden day is marked on the payslip with its reason" do
+    payroll = payroll_with_override
+
+    get payroll_url(payroll)
+
+    assert_response :success
+    assert_match "Manual override", response.body
+    assert_match "approved OT", response.body
+  end
+
+  test "staff see the override control and viewers do not" do
+    payroll = payroll_with_override
+
+    get payroll_url(payroll)
+    assert_match "override-", response.body, "staff get the inline editor"
+
+    sign_in_as(users(:two)) # viewer
+    get payroll_url(payroll)
+    assert_response :success
+    assert_no_match(/Override this day/, response.body, "viewers get the breakdown but no controls")
+  end
 end
